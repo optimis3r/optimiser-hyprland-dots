@@ -11,6 +11,7 @@ Rectangle {
     property string theme: config.stringValue("DefaultTheme") || "vesper"
     readonly property var profile: Palettes.forTheme(theme)
     property bool signingIn: false
+    property bool authenticated: false
 
     function signIn() {
         if (signingIn || !account.text.trim().length)
@@ -47,12 +48,17 @@ Rectangle {
 
     Image {
         anchors.fill: parent
-        source: "wallpapers/" + greeter.theme + ".jpg"
+        source: "gothic-unlock-closed.jpg"
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
+        opacity: greeter.authenticated ? 1 : 0.93
+        Behavior on opacity {
+            NumberAnimation { duration: 130; easing.type: Easing.OutCubic }
+        }
     }
 
     ColumnLayout {
+        visible: !greeter.authenticated
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.margins: Math.max(24, Math.min(parent.width, parent.height) * 0.05)
@@ -89,8 +95,10 @@ Rectangle {
     }
 
     Rectangle {
-        anchors.centerIn: parent
-        width: Math.min(parent.width - 42, 390)
+        visible: !greeter.authenticated
+        width: Math.min(parent.width - 42, parent.width >= 1080 ? parent.width * 0.25 : 350, 390)
+        x: parent.width >= 1080 ? Math.max(24, parent.width * 0.032) : (parent.width - width) / 2
+        y: parent.width >= 1080 ? (parent.height - height) / 2 : Math.max(48, parent.height - height - 80)
         height: fields.implicitHeight + 46
         radius: 16
         color: Qt.alpha(greeter.profile.surface, 0.95)
@@ -182,6 +190,7 @@ Rectangle {
     }
 
     RowLayout {
+        visible: !greeter.authenticated
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottomMargin: 26
@@ -211,6 +220,7 @@ Rectangle {
 
         function onLoginSucceeded() {
             password.clear();
+            greeter.authenticated = true;
         }
 
         target: sddm

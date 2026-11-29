@@ -46,6 +46,8 @@ The shortcut definitions and the utility scripts needed by the desktop live in t
 
 **Super+A** opens ten workspace previews in a five-by-two grid. Hyprland captures whole workspace scenes, so the previews follow the actual desktop layout. Click a preview to switch workspaces, click a window to focus it, or drag a window between previews. Dropping it onto another window creates or joins a Hyprland tab group. Dragging a tab moves that tab on its own. Tabs created inside applications are handled by those applications.
 
+The greeter and lock screen use the same Gothic artwork as the closed gate. After authentication, the panels slide sideways and reveal the live desktop from the center. Reduced Motion uses a short fade. Run `./bin/vesper reveal-preview` inside Hyprland to preview the animation. The Vesper SDDM installer also disables the greeter’s on-screen keyboard.
+
 Waybar reserves space while visible and returns it to tiled windows when it hides. The network icon shows active Ethernet or Wi-Fi and opens the themed network panel for scans, connections, and Wi-Fi controls. The panel uses NetworkManager with the Python GObject and libnm bindings. Scroll over the speaker or sun icon to adjust the corresponding level. Click the clock to open the calendar.
 
 The autohiding bar uses GTK 3 Waybar and compiles its sliding reveal with `cc` and `pkg-config`. Reduced-motion mode uses a short fade. Preview sessions use private Wayland and D-Bus sockets and temporary app configuration.

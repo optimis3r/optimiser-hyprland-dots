@@ -95,13 +95,18 @@ case "${1:-}" in
         mkdir -p -- "$runtime"
         exec 9>"$runtime/wallpaper.lock"
         /usr/bin/flock -n 9 || exit 0
+        if [[ ${VESPER_NESTED:-0} != 1 && ! -e $runtime/wallpaper-ready ]]; then
+            "$root/bin/auth-reveal" boot 9>&- &
+        fi
         /usr/bin/awww-daemon --namespace vesper --no-cache 9>&- &
         wallpaper_pid=$!
         trap 'kill "$wallpaper_pid" 2>/dev/null || true; wait || true' EXIT
         trap 'exit 0' INT TERM
         for ((attempt = 0; attempt < 60; attempt++)); do
             if /usr/bin/awww query --namespace vesper >/dev/null 2>&1; then
-                /usr/bin/awww img --namespace vesper --transition-type none "$(current_wallpaper)"
+                if /usr/bin/awww img --namespace vesper --transition-type none "$(current_wallpaper)"; then
+                    touch -- "$runtime/wallpaper-ready"
+                fi
                 break
             fi
             kill -0 "$wallpaper_pid" 2>/dev/null || break
@@ -170,6 +175,9 @@ case "${1:-}" in
         ;;
     lock)
         exec "$root/bin/apps/hyprlock" --grace 0 --immediate-render
+        ;;
+    reveal-preview)
+        exec "$root/bin/auth-reveal" preview
         ;;
     power-action)
         power_layout="$root/wlogout/layout"

@@ -14,23 +14,11 @@ fi
 
 initial=${1:-vesper}
 profile_directory "$initial" >/dev/null
-for profile in "${themes[@]}"; do
-    test -r "$(wallpaper_path "$profile")"
-done
-
 # The greeter reads only copied assets in the system theme directory.
-install -d -m 755 -- "$target"/{wallpapers,fonts} "$state"
-install -m 644 -- "$root"/sddm/{Main.qml,metadata.desktop,theme.conf} "$root/shell/Palettes.js" "$target/"
+install -d -m 755 -- "$target/fonts" "$state"
+install -m 644 -- "$root"/sddm/{Main.qml,metadata.desktop,theme.conf} \
+    "$root"/shell/{Palettes.js,gothic-unlock-closed.jpg} "$target/"
 install -m 644 -- "$root"/assets/fonts/* "$target/fonts/"
-for profile in "${themes[@]}"; do
-    image=$(wallpaper_path "$profile")
-    if [[ $image == *.jpg ]]; then
-        install -m 644 -- "$image" "$target/wallpapers/$profile.jpg"
-    else
-        /usr/bin/magick "$image" -quality 92 "$target/wallpapers/$profile.jpg"
-        chmod 644 "$target/wallpapers/$profile.jpg"
-    fi
-done
 
 if [[ ! -e $state/theme ]]; then
     install -m 644 -o "$user_id" /dev/null "$state/theme"
@@ -48,8 +36,12 @@ existing=$(kreadconfig6 --file "$sddm_config" --group General --key GreeterEnvir
 updated=
 IFS=, read -ra environment <<< "$existing"
 for entry in "${environment[@]}"; do
-    if [[ -n $entry && $entry != QML_XHR_ALLOW_FILE_READ=* ]]; then updated+="$entry,"; fi
+    case "$entry" in
+        ''|QML_XHR_ALLOW_FILE_READ=*|QT_IM_MODULE=qtvirtualkeyboard|QT_IM_MODULES=*qtvirtualkeyboard*) ;;
+        *) updated+="$entry," ;;
+    esac
 done
 kwriteconfig6 --file "$sddm_config" --group General --key GreeterEnvironment "${updated}QML_XHR_ALLOW_FILE_READ=1"
+kwriteconfig6 --file "$sddm_config" --group General --key InputMethod ''
 kwriteconfig6 --file "$sddm_config" --group Theme --key Current vesper
 printf 'Installed the Vesper greeter. SDDM will load it the next time the login screen starts.\n'

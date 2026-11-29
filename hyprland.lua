@@ -63,7 +63,13 @@ hl.config({
     },
     dwindle = { preserve_split = true },
     gestures = { workspace_swipe_distance = 320 },
-    input = { follow_mouse = 1, touchpad = { natural_scroll = true } },
+    input = {
+        follow_mouse = 1,
+        sensitivity = 0.30,
+        repeat_delay = 320,
+        repeat_rate = 38,
+        touchpad = { natural_scroll = true },
+    },
     misc = { disable_hyprland_logo = true, disable_splash_rendering = true },
 })
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
@@ -109,6 +115,7 @@ end
 
 hl.layer_rule({ name = "vesper-wallpaper", match = { namespace = "awww-daemonvesper" }, no_anim = true })
 hl.layer_rule({ name = "vesper-screenshot", match = { namespace = "(vesper-screenshot|selection)" }, no_anim = true })
+hl.layer_rule({ name = "vesper-auth-reveal", match = { namespace = "vesper-auth-reveal" }, no_anim = true })
 hl.layer_rule({ name = "vesper-launcher", match = { namespace = "rofi" },
     animation = reduced and "fade" or "popin 96%", blur = true, ignore_alpha = 0.12 })
 hl.layer_rule({ name = "vesper-notifications", match = { namespace = "swaync-control-center" },

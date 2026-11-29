@@ -1,5 +1,10 @@
 #!/usr/bin/bash
 set -euo pipefail
-variant=${VESPER_THEME_DIR:-${VESPER_ROOT:?}}
-export VESPER_LOCK_IMAGE="$variant/assets/underlay.jpg"
-exec /usr/bin/hyprlock --config "$variant/hyprlock.conf" "$@"
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
+source "$root/desktop/profile"
+read_profile
+export VESPER_LOCK_IMAGE="$root/shell/gothic-unlock-closed.jpg"
+if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+    "$root/bin/auth-reveal" lock "$$" &
+fi
+exec /usr/bin/hyprlock --config "$variant/hyprlock.conf" --no-fade-in "$@"
