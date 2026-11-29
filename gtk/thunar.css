@@ -1,0 +1,37 @@
+.thunar, .thunar .standard-view, .thunar .view {
+  background-color: @thunar_canvas;
+  color: @thunar_text;
+}
+.thunar toolbar, .thunar menubar, .thunar .path-bar, .thunar notebook > header,
+.thunar statusbar {
+  background-color: @thunar_header;
+  color: @thunar_text;
+}
+.thunar toolbar, .thunar notebook > header { border-bottom: 1px solid @thunar_border; }
+.thunar statusbar { border-top: 1px solid @thunar_border; }
+.thunar .sidebar, .thunar .sidebar.view, .thunar .sidebar .view {
+  background-color: @thunar_sidebar;
+  color: @thunar_text;
+}
+.thunar toolbar button, .thunar .path-bar button, .thunar entry {
+  border-radius: 7px;
+  color: @thunar_text;
+}
+.thunar entry, .thunar toolbar button:hover, .thunar .path-bar button:checked {
+  background: @thunar_control;
+  border-color: @thunar_border;
+}
+.thunar entry:focus, .thunar button:focus { border-color: @thunar_accent; }
+.thunar .sidebar .view:selected, .thunar .sidebar row:selected,
+.thunar .view:selected, .thunar .view:selected:focus {
+  background-color: @thunar_selected;
+  color: @thunar_text;
+}
+.thunar .view:selected { box-shadow: inset 0 -1px @thunar_accent; }
+.thunar notebook > header tab:checked {
+  background: @thunar_control;
+  color: @thunar_accent;
+  box-shadow: inset 0 -1px @thunar_accent;
+}
+.thunar scrollbar slider { background-color: @thunar_border; }
+.thunar scrollbar slider:hover { background-color: @thunar_accent; }

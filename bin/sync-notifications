@@ -1,0 +1,40 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+root=${VESPER_ROOT:?}
+variant=$1
+directory="${XDG_CONFIG_HOME:-$HOME/.config}/swaync"
+config="$directory/config.json"
+style="$directory/style.css"
+marker='/* Managed by Vesper. */'
+
+preserve() {
+    if [[ -e $1 || -L $1 ]]; then
+        local backup
+        backup=$(mktemp "$1.before-vesper.XXXXXXXX")
+        mv -f -- "$1" "$backup"
+    fi
+}
+
+mkdir -p -- "$directory"
+existing=$(readlink -- "$config" || true)
+case "$existing" in
+    "$root/swaync/config.json"|"$root"/themes/*/swaync/config.json) ;;
+    *) preserve "$config" ;;
+esac
+ln -sfn -- "$variant/swaync/config.json" "$config"
+
+if ! grep -Fxq -- "$marker" "$style" 2>/dev/null; then
+    preserve "$style"
+fi
+temporary=$(mktemp "$directory/style.XXXXXXXX")
+path="$variant/swaync/style.css"
+path=${path//\\/\\\\}
+path=${path//\"/\\\"}
+printf '%s\n@import url("%s");\n' "$marker" "$path" > "$temporary"
+chmod 644 "$temporary"
+mv -f -- "$temporary" "$style"
+
+# These commands also activate the package's D-Bus service when it is stopped.
+timeout 5 /usr/bin/swaync-client --reload-config >/dev/null
+timeout 5 /usr/bin/swaync-client --reload-css >/dev/null

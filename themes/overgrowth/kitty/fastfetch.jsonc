@@ -1,0 +1,66 @@
+{
+  "logo": {
+    "width": 32,
+    "height": 15,
+    "padding": {
+      "left": 0,
+      "right": 4,
+      "top": 0
+    }
+  },
+  "display": {
+    "separator": "  ",
+    "color": {
+      "keys": "#bbcb99",
+      "output": "#e5e1c9"
+    }
+  },
+  "modules": [
+    {
+      "type": "custom",
+      "format": "━  OVERGROWTH  ━",
+      "outputColor": "#bbcb99"
+    },
+    "break",
+    {
+      "type": "os",
+      "key": "OS",
+      "keyColor": "#bbcb99"
+    },
+    {
+      "type": "wm",
+      "key": "Compositor",
+      "keyColor": "#bbcb99"
+    },
+    {
+      "type": "terminal",
+      "key": "Terminal",
+      "keyColor": "#bbcb99"
+    },
+    {
+      "type": "cpu",
+      "key": "CPU",
+      "keyColor": "#bbcb99"
+    },
+    {
+      "type": "gpu",
+      "key": "GPU",
+      "keyColor": "#bbcb99"
+    },
+    {
+      "type": "memory",
+      "key": "Memory",
+      "keyColor": "#bbcb99"
+    },
+    {
+      "type": "disk",
+      "key": "Storage",
+      "keyColor": "#bbcb99"
+    },
+    {
+      "type": "uptime",
+      "key": "Uptime",
+      "keyColor": "#bbcb99"
+    }
+  ]
+}

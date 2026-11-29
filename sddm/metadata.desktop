@@ -1,0 +1,9 @@
+[SddmGreeterTheme]
+Name=Vesper
+Description=Vesper wallpaper-aware login
+Type=sddm-theme
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=vesper
+Theme-API=2.0
+QtVersion=6

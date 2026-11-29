@@ -1,0 +1,56 @@
+@define-color surface #171316;
+@define-color panel #22191d;
+@define-color edge #52353c;
+@define-color ink #eee2e0;
+@define-color muted #cbb7b9;
+@define-color accent #e1939e;
+@define-color focus #402329;
+
+* { font: 12px "JetBrains Mono", monospace; color: @ink; }
+.control-center {
+  background-color: transparent;
+  background-image: url("../assets/popup.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  border: 1px solid @edge;
+  border-radius: 16px;
+  padding: 16px;
+}
+.widget-title, .widget-dnd { background: alpha(@surface, 0.25); border-radius: 8px; padding: 8px; }
+.widget-title { margin: 0 0 9px; }
+.widget-title > label { font: bold 15px "JetBrains Mono", monospace; color: @accent; }
+.widget-dnd { margin: 0 0 8px; color: @muted; }
+.widget-title > button, .notification-action {
+  background: alpha(@panel, 0.25); border: 0; border-radius: 7px; box-shadow: none;
+}
+.widget-title > button:hover, .notification-action:hover { background: alpha(@focus, 0.50); }
+.widget-dnd > switch { background: @panel; border: 1px solid @edge; }
+.widget-dnd > switch:checked { background: alpha(@focus, 0.50); }
+.widget-dnd > switch slider { background: @muted; }
+.notification-group:focus, .notification-row:focus { background: transparent; }
+.notification-row .notification-background .notification {
+  color: @ink; background: alpha(@surface, 0.25); border: 0; border-radius: 10px;
+}
+.notification-row .notification-background .notification .notification-default-action {
+  padding: 8px; border-radius: 10px;
+}
+.notification-row .notification-background .notification .notification-default-action:hover { background: alpha(@focus, 0.50); }
+.notification-row .notification-background .notification .notification-default-action .notification-content .text-box label { color: @ink; }
+.blank-window { background: transparent; }
+
+.control-center .notification-group.collapsed .notification-row .notification {
+  background-color: alpha(@surface, 0.25);
+}
+.floating-notifications .notification-row .notification-background .notification {
+  background-color: transparent;
+  background-image: url("../assets/popup.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  border-radius: 12px;
+}
+.floating-notifications .notification-row .notification-background .notification .notification-default-action {
+  background-color: transparent;
+  border-radius: 12px;
+}

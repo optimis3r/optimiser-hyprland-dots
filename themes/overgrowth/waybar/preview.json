@@ -1,0 +1,14 @@
+{
+  "modules-right": [
+    "pulseaudio",
+    "backlight",
+    "clock",
+    "custom/network",
+    "bluetooth",
+    "battery",
+    "tray",
+    "custom/notifications",
+    "custom/power",
+    "custom/exit"
+  ]
+}

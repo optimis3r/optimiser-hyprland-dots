@@ -1,0 +1,7 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+if (( $# > 0 )); then
+    exec /usr/bin/fastfetch "$@"
+fi
+exec "${VESPER_ROOT:?}/bin/vesper" fetch

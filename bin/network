@@ -1,0 +1,323 @@
+#!/usr/bin/python
+
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+
+import gi
+
+gi.require_version("NM", "1.0")
+from gi.repository import Gio, GLib, NM
+
+
+WIFI_ICONS = ("󰤟", "󰤢", "󰤥", "󰤨")
+AP_FLAGS = getattr(NM, "80211ApFlags")
+AP_SECURITY = getattr(NM, "80211ApSecurityFlags")
+ACTIVATED = NM.DeviceState.ACTIVATED
+NETWORK_TYPES = (NM.DeviceType.WIFI, NM.DeviceType.ETHERNET)
+
+
+class NetworkError(Exception):
+    pass
+
+
+def wifi_icon(strength):
+    return WIFI_ICONS[min(3, max(0, strength) // 25)]
+
+
+def interfaces(client):
+    return [
+        device for device in client.get_devices()
+        if device.get_managed() and device.get_device_type() in NETWORK_TYPES
+    ]
+
+
+def security(access_point):
+    flags = access_point.get_rsn_flags() | access_point.get_wpa_flags()
+    if flags & (AP_SECURITY.KEY_MGMT_802_1X | AP_SECURITY.KEY_MGMT_EAP_SUITE_B_192):
+        return "enterprise"
+    if flags & AP_SECURITY.KEY_MGMT_PSK:
+        return "wpa-psk"
+    if flags & AP_SECURITY.KEY_MGMT_SAE:
+        return "sae"
+    if flags & (AP_SECURITY.KEY_MGMT_OWE | AP_SECURITY.KEY_MGMT_OWE_TM):
+        return "owe"
+    if flags or access_point.get_flags() & AP_FLAGS.PRIVACY:
+        return "legacy"
+    return "open"
+
+
+def saved_profile(client, device, access_point):
+    return next((
+        profile for profile in client.get_connections()
+        if access_point.connection_valid(profile) and device.connection_valid(profile)
+    ), None)
+
+
+def access_points(client, devices):
+    networks = {}
+    for device in devices:
+        active = device.get_active_access_point()
+        for access_point in device.get_access_points():
+            ssid = access_point.get_ssid()
+            if not ssid or not ssid.get_size():
+                continue
+            name = NM.utils_ssid_to_utf8(ssid.get_data()) or "Unknown network"
+            mode = security(access_point)
+            strength = access_point.get_strength()
+            connected = device.get_state() == ACTIVATED and access_point == active
+            key = (ssid.get_data(), mode)
+            rank = (connected, strength)
+            if key in networks and rank <= networks[key][0]:
+                continue
+            networks[key] = rank, {
+                "key": f"wifi:{key[0].hex()}:{mode}",
+                "device": device.get_iface(),
+                "path": access_point.get_path(),
+                "name": name,
+                "security": mode,
+                "strength": strength,
+                "icon": wifi_icon(strength),
+                "connected": connected,
+                "saved": saved_profile(client, device, access_point) is not None,
+            }
+    rows = [row for _, row in networks.values()]
+    return sorted(rows, key=lambda row: (not row["connected"], -row["strength"], row["name"].casefold()))
+
+
+def status(client, devices):
+    connected = [device for device in devices if device.get_state() == ACTIVATED]
+    ethernet = next((device for device in connected if device.get_device_type() == NM.DeviceType.ETHERNET), None)
+    if ethernet:
+        return {"text": "󰈀", "tooltip": f"Ethernet · {ethernet.get_iface()}", "class": "ethernet"}
+    for device in connected:
+        access_point = device.get_active_access_point()
+        if access_point is None:
+            continue
+        ssid = access_point.get_ssid()
+        name = (NM.utils_ssid_to_utf8(ssid.get_data()) if ssid else None) or "Wi-Fi"
+        strength = access_point.get_strength()
+        return {"text": wifi_icon(strength), "tooltip": f"{name} · {strength}%", "class": "wifi"}
+    if not client.get_nm_running():
+        return {"text": "󰤯", "tooltip": "NetworkManager unavailable", "class": "disconnected"}
+    if not client.wireless_get_enabled():
+        return {"text": "󰤮", "tooltip": "Wi-Fi off", "class": "disabled"}
+    if not any(device.get_device_type() == NM.DeviceType.WIFI for device in devices):
+        return {"text": "󰤯", "tooltip": "No network connection", "class": "disconnected"}
+    return {"text": "󰤯", "tooltip": "Wi-Fi disconnected", "class": "disconnected"}
+
+
+def panel_state(client, devices):
+    wireless = [device for device in devices if device.get_device_type() == NM.DeviceType.WIFI]
+    return {
+        "available": client.get_nm_running(),
+        "wireless": bool(wireless),
+        "enabled": client.wireless_get_enabled(),
+        "hardwareEnabled": client.wireless_hardware_get_enabled(),
+        "accessPoints": access_points(client, wireless) if client.wireless_get_enabled() else [],
+        "ethernet": [
+            {
+                "key": f"ethernet:{device.get_iface()}",
+                "device": device.get_iface(),
+                "name": device.get_iface(),
+                "carrier": device.get_carrier(),
+                "connected": device.get_state() == ACTIVATED,
+            }
+            for device in devices if device.get_device_type() == NM.DeviceType.ETHERNET
+        ],
+    }
+
+
+def watch(client, snapshot):
+    previous = None
+
+    def publish():
+        nonlocal previous
+        current = snapshot(client, interfaces(client))
+        if current != previous:
+            print(json.dumps(current), flush=True)
+            previous = current
+        return GLib.SOURCE_CONTINUE
+
+    publish()
+    GLib.timeout_add(1000, publish)
+    GLib.MainLoop().run()
+
+
+def await_result(start, finish, *args):
+    loop = GLib.MainLoop()
+    cancellable = Gio.Cancellable()
+    result = None
+
+    def completed(_source, response, _data):
+        nonlocal result
+        result = response
+        loop.quit()
+
+    def cancel():
+        cancellable.cancel()
+        return GLib.SOURCE_REMOVE
+
+    timeout = GLib.timeout_add_seconds(12, cancel)
+    try:
+        start(*args, cancellable, completed, None)
+        loop.run()
+    finally:
+        if not cancellable.is_cancelled():
+            GLib.source_remove(timeout)
+    if cancellable.is_cancelled():
+        raise NetworkError("NetworkManager took too long to respond.")
+    return finish(result)
+
+
+def wait_for_activation(client, connection):
+    loop = GLib.MainLoop()
+    pending = NM.ActiveConnectionState.ACTIVATING
+
+    def check(*_):
+        if connection.get_state() != pending:
+            loop.quit()
+
+    def expire(*_):
+        loop.quit()
+        return GLib.SOURCE_REMOVE
+
+    if connection.get_state() == pending:
+        handler = connection.connect("notify::state", check)
+        timeout = GLib.timeout_source_new_seconds(45)
+        timeout.set_callback(expire)
+        timeout.attach(None)
+        try:
+            loop.run()
+        finally:
+            timeout.destroy()
+            connection.disconnect(handler)
+    state = connection.get_state()
+    if state == NM.ActiveConnectionState.ACTIVATED:
+        return
+    if state == pending:
+        await_result(client.deactivate_connection_async, client.deactivate_connection_finish, connection)
+        raise NetworkError("The connection timed out.")
+    reason = connection.get_state_reason()
+    if reason in (NM.ActiveConnectionStateReason.NO_SECRETS, NM.ActiveConnectionStateReason.LOGIN_FAILED):
+        raise NetworkError("Authentication failed. Check the password and try again.")
+    raise NetworkError("Could not connect to this network.")
+
+
+def new_profile(access_point, mode, password):
+    profile = NM.SimpleConnection.new()
+    profile.add_setting(NM.SettingWireless(ssid=access_point.get_ssid(), mode="infrastructure"))
+    if mode == "open":
+        return profile
+    if mode not in ("wpa-psk", "sae", "owe"):
+        raise NetworkError("Set up a profile for this network in Advanced Settings first.")
+    if mode == "owe":
+        profile.add_setting(NM.SettingWirelessSecurity(key_mgmt=mode))
+        return profile
+    length = len(password.encode("utf-8"))
+    if not (8 <= length <= 63 or (mode == "wpa-psk" and re.fullmatch(r"[0-9a-fA-F]{64}", password))):
+        raise NetworkError("Enter an 8–63 byte Wi-Fi password or a valid WPA2 key.")
+    profile.add_setting(NM.SettingWirelessSecurity(key_mgmt=mode, psk=password))
+    return profile
+
+
+def connect_wifi(client, device, request):
+    if device.get_device_type() != NM.DeviceType.WIFI:
+        raise NetworkError("This device is no longer a Wi-Fi adapter.")
+    path = request["path"]
+    access_point = device.get_access_point_by_path(path)
+    if access_point is None:
+        raise NetworkError("This network is no longer in range.")
+    profile = saved_profile(client, device, access_point)
+    needs_save = profile is None
+    if not needs_save:
+        connection = await_result(
+            client.activate_connection_async, client.activate_connection_finish, profile, device, path,
+        )
+    else:
+        profile = new_profile(access_point, security(access_point), request.get("password", ""))
+        options = GLib.Variant("a{sv}", {"persist": GLib.Variant("s", "volatile")})
+        connection, _ = await_result(
+            client.add_and_activate_connection2, client.add_and_activate_connection2_finish,
+            profile, device, path, options,
+        )
+    wait_for_activation(client, connection)
+    if needs_save:
+        remote = connection.get_connection()
+        await_result(remote.save_async, remote.save_finish)
+
+
+def nmcli(*args):
+    result = subprocess.run(
+        ["/usr/bin/nmcli", "--wait", "35", *args], capture_output=True, text=True, timeout=40,
+    )
+    if result.returncode:
+        raise NetworkError(result.stderr.strip() or "NetworkManager could not complete the request.")
+
+
+def action(client, request):
+    name = request["action"]
+    if name == "radio":
+        nmcli("radio", "wifi", "on" if request["enabled"] else "off")
+        return
+    if name == "scan":
+        nmcli("device", "wifi", "list", "--rescan", "yes")
+        return
+    device = next((device for device in interfaces(client) if device.get_iface() == request["device"]), None)
+    if device is None:
+        raise NetworkError("This network device is no longer available.")
+    if name == "disconnect":
+        nmcli("device", "disconnect", device.get_iface())
+    elif name == "ethernet" and device.get_device_type() == NM.DeviceType.ETHERNET:
+        nmcli("device", "connect", device.get_iface())
+    elif name == "connect":
+        connect_wifi(client, device, request)
+    else:
+        raise NetworkError("Unknown network action.")
+
+
+def main():
+    mode = sys.argv[1]
+    if os.environ.get("VESPER_NESTED") == "1":
+        message = "Network controls are available in the desktop session."
+        responses = {
+            "bar": {"text": "󰤯", "tooltip": "Network preview", "class": "disconnected"},
+            "panel": {"available": False, "message": message},
+            "action": {"error": message},
+        }
+        print(json.dumps(responses[mode]), flush=True)
+        if mode != "action":
+            signal.pause()
+        return
+    try:
+        client = NM.Client.new(None)
+    except GLib.Error:
+        client = None
+    if mode == "action":
+        try:
+            if client is None or not client.get_nm_running():
+                raise NetworkError("NetworkManager is unavailable.")
+            action(client, json.loads(sys.stdin.readline()))
+            print("{}")
+        except GLib.Error as error:
+            print(json.dumps({"error": error.message}))
+        except NetworkError as error:
+            print(json.dumps({"error": str(error)}))
+        except subprocess.TimeoutExpired:
+            print(json.dumps({"error": "NetworkManager took too long to respond."}))
+    elif client is not None:
+        watch(client, status if mode == "bar" else panel_state)
+    elif mode == "panel":
+        print(json.dumps({"available": False, "message": "NetworkManager is unavailable."}), flush=True)
+        signal.pause()
+    else:
+        print(json.dumps({"text": "󰤯", "tooltip": "NetworkManager unavailable", "class": "disconnected"}), flush=True)
+        signal.pause()
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    main()

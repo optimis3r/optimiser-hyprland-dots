@@ -1,0 +1,6 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+root=${VESPER_ROOT:?}
+"$root/bin/vesper" fetch || true
+exec "${SHELL:-/usr/bin/bash}" -i

@@ -1,0 +1,24 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+root=${VESPER_ROOT:?}
+theme=$1
+data="${XDG_DATA_HOME:-$HOME/.local/share}"
+settings="${XDG_CONFIG_HOME:-$HOME/.config}"
+gtk_theme="Vesper-${theme^}"
+gtk_dir="$data/themes/$gtk_theme/gtk-3.0"
+
+mkdir -p -- "$gtk_dir" "$settings/gtk-3.0"
+stylesheet=$(mktemp "$gtk_dir/css.XXXXXXXX")
+trap 'rm -f -- "$stylesheet"' EXIT
+{
+    printf '@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");\n'
+    cat -- "$root/gtk/palettes/$theme.css" "$root/gtk/thunar.css"
+} > "$stylesheet"
+if ! cmp -s -- "$stylesheet" "$gtk_dir/gtk.css"; then
+    chmod 644 "$stylesheet"
+    mv -f -- "$stylesheet" "$gtk_dir/gtk.css"
+fi
+
+kwriteconfig6 --file "$settings/gtk-3.0/settings.ini" --group Settings --key gtk-theme-name "$gtk_theme"
+gsettings set org.gnome.desktop.interface gtk-theme "$gtk_theme"

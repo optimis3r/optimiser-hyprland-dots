@@ -1,0 +1,39 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+source="$root/desktop/workspace-capture"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/vesper"
+binary="$cache/workspace-capture"
+protocols=$(pkg-config --variable=pkgdatadir wayland-protocols)/staging
+xml=(
+    "$protocols/ext-workspace/ext-workspace-v1.xml"
+    "$protocols/ext-foreign-toplevel-list/ext-foreign-toplevel-list-v1.xml"
+    "$protocols/ext-image-capture-source/ext-image-capture-source-v1.xml"
+    "$protocols/ext-image-copy-capture/ext-image-copy-capture-v1.xml"
+    "$source/hyprland-workspace-image-capture-source-v1.xml"
+)
+
+rebuild=0
+for input in "$0" "$source/capture.c" "${xml[@]}"; do
+    if [[ ! -x $binary || $input -nt $binary ]]; then rebuild=1; fi
+done
+if (( rebuild )); then
+    mkdir -p -- "$cache"
+    stage=$(mktemp -d "$cache/capture-build.XXXXXXXX")
+    trap 'rm -rf -- "$stage"' EXIT
+    generated=()
+    for file in "${xml[@]}"; do
+        name=${file##*/}
+        name=${name%.xml}
+        wayland-scanner client-header "$file" "$stage/$name.h"
+        wayland-scanner private-code "$file" "$stage/$name.c"
+        generated+=("$stage/$name.c")
+    done
+    read -ra flags <<< "$(pkg-config --cflags --libs wayland-client libpng glib-2.0)"
+    cc -O2 -Wall -Wextra -Wno-unused-parameter -I "$stage" "$source/capture.c" \
+        "${generated[@]}" -o "$stage/workspace-capture" "${flags[@]}"
+    mv -f -- "$stage/workspace-capture" "$binary"
+fi
+# The compositor may take a frame or two to provide the native image.
+timeout 4 "$binary"

@@ -1,0 +1,84 @@
+#!/usr/bin/python
+"""Select a region on a frozen frame and crop that same frame."""
+
+import fcntl
+import json
+import math
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+
+def monitor_box(monitor):
+    width, height = monitor["width"], monitor["height"]
+    if monitor["transform"] % 2:
+        width, height = height, width
+    return (monitor["x"], monitor["y"],
+            round(width / monitor["scale"]), round(height / monitor["scale"]))
+
+
+def pixel_rect(box, origin, scale):
+    x, y, width, height = box
+    offset_x, offset_y = x - origin[0], y - origin[1]
+    left, top = math.floor(offset_x * scale), math.floor(offset_y * scale)
+    right = math.ceil((offset_x + width) * scale)
+    bottom = math.ceil((offset_y + height) * scale)
+    return left, top, right - left, bottom - top
+
+
+def snip(directory, destination):
+    monitors = json.loads(subprocess.check_output(["/usr/bin/hyprctl", "monitors", "-j"]))
+    monitors = [monitor for monitor in monitors if monitor.get("mirrorOf", "none") == "none"]
+    if not monitors:
+        raise ValueError("No screen is available to capture.")
+    boxes = {monitor["name"]: monitor_box(monitor) for monitor in monitors}
+    origin = min(x for x, _, _, _ in boxes.values()), min(y for _, y, _, _ in boxes.values())
+    right = max(x + width for x, _, width, _ in boxes.values())
+    bottom = max(y + height for _, y, _, height in boxes.values())
+    scale = max(monitor["scale"] for monitor in monitors)
+    geometry = f"{origin[0]},{origin[1]} {right - origin[0]}x{bottom - origin[1]}"
+    frame = directory / "frame.png"
+    result = directory / "selection"
+
+    subprocess.run(["/usr/bin/grim", "-l", "1", "-g", geometry, "-s", str(scale), str(frame)], check=True, timeout=8)
+    shell = Path(__file__).resolve().parents[1] / "shell" / "Screenshot.qml"
+    environment = os.environ | {
+        "VESPER_SNIP_FRAME": frame.as_uri(),
+        "VESPER_SNIP_SELECTION": str(result),
+        "VESPER_SNIP_MONITORS": json.dumps({
+            name: pixel_rect(box, origin, scale) for name, box in boxes.items()
+        }),
+    }
+    subprocess.run(["/usr/bin/qs", "--path", str(shell), "--no-color"], env=environment, check=True)
+    selected = result.read_text().strip() if result.exists() else ""
+    if not selected:
+        return
+    match = re.fullmatch(r"(-?\d+),(-?\d+) ([1-9]\d*)x([1-9]\d*)", selected)
+    if not match:
+        raise ValueError("Invalid screenshot selection.")
+
+    x, y, width, height = pixel_rect(tuple(map(int, match.groups())), origin, scale)
+    subprocess.run(["/usr/bin/magick", str(frame), "-crop", f"{width}x{height}{x:+}{y:+}",
+                    "+repage", str(destination)], check=True)
+
+
+def main():
+    runtime = Path(os.environ["XDG_RUNTIME_DIR"])
+    instance = os.environ["HYPRLAND_INSTANCE_SIGNATURE"]
+    with (runtime / f"vesper-screenshot-{instance}.lock").open("w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        with TemporaryDirectory(prefix="vesper-snip.", dir=runtime) as directory:
+            snip(Path(directory), Path(sys.argv[1]).absolute())
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        sys.exit(str(error))

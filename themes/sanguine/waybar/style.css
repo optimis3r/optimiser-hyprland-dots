@@ -1,0 +1,78 @@
+@import url("../../../waybar/status.css");
+
+@define-color surface #171316;
+@define-color panel #22191d;
+@define-color edge #52353c;
+@define-color ink #eee2e0;
+@define-color muted #cbb7b9;
+@define-color accent #e1939e;
+@define-color focus #402329;
+
+* {
+  border: 0;
+  border-radius: 0;
+  min-height: 0;
+  font: 12px "JetBrains Mono", monospace;
+}
+window#waybar {
+  color: @ink;
+  border-radius: 11px;
+  background: alpha(@surface, 0.10);
+  border-bottom: 1px solid @edge;
+}
+.modules-left, .modules-right { padding: 0 12px; }
+#custom-capture, #custom-exit, #custom-launcher, #custom-notifications, #custom-power, #custom-system {
+  background-repeat: no-repeat;
+  background-position: 10px center;
+  background-size: 18px;
+  color: @muted;
+  padding: 0 12px 0 34px;
+}
+#custom-capture { background-image: url("../icons/capture.png"); }
+#custom-exit { background-image: url("../icons/exit.png"); }
+#custom-launcher { background-image: url("../icons/launcher.png"); }
+#custom-notifications { background-image: url("../icons/notifications.png"); }
+#custom-power { background-image: url("../icons/power.png"); }
+#custom-system { background-image: url("../icons/system.png"); }
+#custom-launcher {
+  font: bold 14px "JetBrains Mono", monospace;
+  color: @ink;
+  margin-right: 8px;
+}
+#pulseaudio { color: @muted; padding: 0 12px; }
+#workspaces { padding: 0 6px; }
+#workspaces button {
+  color: @muted;
+  min-width: 29px;
+  margin: 4px 1px;
+  padding: 0 4px;
+  box-shadow: none;
+  text-shadow: none;
+  border-bottom: 1px solid transparent;
+}
+#workspaces button.active {
+  background: @focus;
+  color: @ink;
+  border-bottom-color: @accent;
+}
+#workspaces button.urgent { color: @accent; }
+#workspaces button:hover, #custom-capture:hover, #custom-exit:hover, #custom-launcher:hover, #custom-notifications:hover, #custom-power:hover, #custom-system:hover { background-color: @focus; color: @ink; }
+#workspaces button, #custom-capture, #custom-exit, #custom-launcher, #custom-notifications, #custom-power, #custom-system {
+  transition: color 130ms cubic-bezier(0.21, 0.83, 0.27, 1),
+              background-color 130ms cubic-bezier(0.21, 0.83, 0.27, 1);
+}
+tooltip { background: @surface; color: @ink; border: 1px solid @edge; }
+tooltip label { padding: 4px 6px; }
+#custom-launcher { color: @accent; border-left: 2px solid @accent; }
+#workspaces button { margin: 4px 0; min-width: 25px; }
+#clock { font-size: 11px; }
+#custom-capture, #custom-exit { border-left: 1px solid @edge; }
+
+#workspaces button { border-radius: 6px; }
+tooltip, menu {
+  border-radius: 9px;
+  background-color: transparent;
+  background-image: url("../assets/popup.png");
+  background-size: cover;
+  background-position: center;
+}

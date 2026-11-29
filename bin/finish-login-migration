@@ -1,0 +1,20 @@
+#!/usr/bin/bash
+set -euo pipefail
+if (( EUID != 0 )); then
+    printf '%s\n' 'Run this from your terminal with sudo.' >&2
+    exit 1
+fi
+config=/etc/sddm.conf
+old=/usr/share/sddm/themes/simple_sddm_2
+if [[ ! -r /usr/share/sddm/themes/maya/metadata.desktop ]]; then
+    printf '%s\n' 'The packaged Maya greeter is unavailable.' >&2
+    exit 1
+fi
+if [[ -f $config ]]; then
+    sed -i -E 's/^([[:space:]]*Current[[:space:]]*=[[:space:]]*)simple_sddm_2[[:space:]]*$/\1maya/' "$config"
+fi
+if grep -Eq '^[[:space:]]*Current[[:space:]]*=[[:space:]]*simple_sddm_2[[:space:]]*$' "$config"; then
+    exit 1
+fi
+rm -rf -- "$old"
+printf '%s\n' 'The JaKooLit login theme was removed. The Maya greeter will load at the next login.'

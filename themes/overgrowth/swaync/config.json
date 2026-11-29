@@ -1,0 +1,32 @@
+{
+  "positionX": "center",
+  "positionY": "center",
+  "control-center-margin-top": 0,
+  "control-center-margin-bottom": 0,
+  "control-center-margin-right": 0,
+  "control-center-width": 390,
+  "control-center-height": 425,
+  "fit-to-screen": false,
+  "layer": "overlay",
+  "control-center-layer": "overlay",
+  "notification-window-width": 385,
+  "notification-margin-top": 0,
+  "control-center-exclusive-zone": false,
+  "keyboard-shortcuts": true,
+  "transition-time": 120,
+  "widgets": [
+    "title",
+    "dnd",
+    "notifications"
+  ],
+  "widget-config": {
+    "title": {
+      "text": "Field notes",
+      "clear-all-button": true,
+      "button-text": "Clear"
+    },
+    "dnd": {
+      "text": "Do not disturb"
+    }
+  }
+}

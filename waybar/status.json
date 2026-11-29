@@ -1,0 +1,89 @@
+{
+  "hyprland/window": {
+    "format": " ",
+    "fallback": "󰍹",
+    "separate-outputs": true,
+    "icon": true,
+    "icon-size": 16,
+    "on-click": "vesper overview",
+    "tooltip-format": "{title}"
+  },
+  "custom/network": {
+    "exec": "\"$VESPER_ROOT/bin/network\" bar",
+    "return-type": "json",
+    "restart-interval": 3,
+    "escape": true,
+    "on-click": "vesper network"
+  },
+  "bluetooth": {
+    "format": "󰂯",
+    "format-on": "󰂯",
+    "format-off": "󰂲",
+    "format-disabled": "󰂲",
+    "format-no-controller": "󰂲",
+    "format-connected": "󰂱",
+    "tooltip-format-connected": "Bluetooth · {device_alias}",
+    "on-click": "vesper bluetooth",
+    "tooltip-format-on": "Bluetooth on",
+    "tooltip-format-off": "Bluetooth off",
+    "tooltip-format-disabled": "Bluetooth off",
+    "tooltip-format-no-controller": "No Bluetooth controller"
+  },
+  "battery": {
+    "format": "{icon}",
+    "format-charging": "󰂄",
+    "format-plugged": "󰂄",
+    "format-full": "󰁹",
+    "tooltip-format": "Battery · {capacity}%",
+    "states": {
+      "warning": 25,
+      "critical": 12
+    },
+    "on-click": "vesper battery",
+    "format-icons": [
+      "󰂎",
+      "󰁻",
+      "󰁾",
+      "󰂁",
+      "󰁹"
+    ]
+  },
+  "tray": {
+    "icon-size": 15,
+    "spacing": 7
+  },
+  "custom/lock": {
+    "format": " ",
+    "tooltip-format": "Lock screen",
+    "on-click": "vesper lock"
+  },
+  "pulseaudio": {
+    "format": "{icon}",
+    "format-bluetooth": "{icon}",
+    "format-muted": "󰖁",
+    "format-bluetooth-muted": "󰖁",
+    "format-icons": {
+      "default": [
+        "󰕿",
+        "󰖀",
+        "󰕾"
+      ]
+    },
+    "tooltip-format": "Volume {volume}% · {desc}\nClick for mixer · Right-click to toggle mute · Scroll to adjust",
+    "on-click": "vesper mixer",
+    "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+    "scroll-step": 3,
+    "max-volume": 100
+  },
+  "backlight": {
+    "format": "{icon}",
+    "format-icons": [
+      "󰃞",
+      "󰃟",
+      "󰃠"
+    ],
+    "tooltip-format": "Brightness {percent}% · Scroll to adjust",
+    "scroll-step": 5,
+    "min-brightness": 5
+  }
+}

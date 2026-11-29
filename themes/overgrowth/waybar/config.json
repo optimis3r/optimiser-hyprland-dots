@@ -1,0 +1,91 @@
+{
+  "name": "overgrowth",
+  "position": "top",
+  "layer": "top",
+  "fixed-center": false,
+  "height": 38,
+  "margin-left": 16,
+  "margin-right": 16,
+  "modules-left": [
+    "custom/launcher",
+    "custom/craft",
+    "custom/files",
+    "custom/lock",
+    "hyprland/window"
+  ],
+  "modules-center": [
+    "hyprland/workspaces"
+  ],
+  "modules-right": [
+    "pulseaudio",
+    "backlight",
+    "clock",
+    "custom/network",
+    "bluetooth",
+    "battery",
+    "tray",
+    "custom/notifications",
+    "custom/power"
+  ],
+  "clock": {
+    "format": "{:%H:%M}",
+    "tooltip-format": "{:%A, %d %B %Y}",
+    "on-click": "vesper calendar"
+  },
+  "hyprland/workspaces": {
+    "format": "{icon}",
+    "format-icons": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
+      "4": "4",
+      "5": "5",
+      "special": "◇",
+      "default": "·"
+    },
+    "persistent-workspaces": {
+      "*": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    "show-special": true,
+    "disable-scroll": true,
+    "sort-by-number": true
+  },
+  "custom/notifications": {
+    "format": " ",
+    "tooltip-format": "Notifications",
+    "on-click": "swaync-client --toggle-panel",
+    "on-click-right": "swaync-client --toggle-dnd"
+  },
+  "custom/launcher": {
+    "format": "Overgrowth",
+    "tooltip-format": "Applications",
+    "on-click": "vesper launcher"
+  },
+  "custom/craft": {
+    "format": " ",
+    "tooltip-format": "Open the craft bench",
+    "on-click": "vesper craft"
+  },
+  "custom/files": {
+    "format": " ",
+    "tooltip-format": "Open the file manager",
+    "on-click": "vesper files"
+  },
+  "custom/power": {
+    "format": " ",
+    "tooltip-format": "Power menu",
+    "on-click": "vesper power"
+  },
+  "custom/exit": {
+    "format": "Exit preview",
+    "on-click": "vesper exit-preview",
+    "tooltip-format": "Close preview"
+  },
+  "margin-top": 12
+}

@@ -1,0 +1,9 @@
+resize_algorithm = bilinear
+hotspot_x = 0.5
+hotspot_y = 0.5
+define_override = default
+define_override = arrow
+define_override = top_left_arrow
+define_override = left-arrow
+define_override = context-menu
+define_size = 24, plus.svg

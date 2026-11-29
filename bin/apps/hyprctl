@@ -1,0 +1,35 @@
+#!/usr/bin/python
+"""Adapter scoped to this user's Hyprland children; system hyprctl is untouched."""
+import json, os, shlex, subprocess, sys
+REAL='/usr/bin/hyprctl'
+def quote(s): return json.dumps(s,ensure_ascii=False)
+def code(args):
+    if not args: return None
+    cmd=args[0]
+    if cmd=='dispatch' and len(args)>1 and not args[1].startswith(('hl.','vesper_ipc.')):
+        return 'hl.dispatch(vesper_ipc.dispatcher('+quote(args[1])+','+quote(' '.join(args[2:]))+'))'
+    if cmd=='keyword' and len(args)>1:
+        rest=' '.join(x for x in args[1:] if x not in ('-r','--refresh'))
+        key,_,val=rest.partition(' ')
+        return 'vesper_ipc.keyword('+quote(key)+','+quote(val)+')'
+    return None
+args=sys.argv[1:]
+if '--batch' in args:
+    raw=args[args.index('--batch')+1]
+    status=0
+    for item in raw.split(';'):
+        if item.strip():
+            result=subprocess.run([sys.executable,__file__,*shlex.split(item)])
+            status=status or result.returncode
+    sys.exit(status)
+prefix=[]
+while args and args[0].startswith('-'):
+    flag=args.pop(0); prefix.append(flag)
+    if flag in ('-i','--instance') and args: prefix.append(args.pop(0))
+expr=code(args)
+if expr:
+    result=subprocess.run([REAL,*prefix,'eval',expr],capture_output=True,text=True)
+    sys.stdout.write(result.stdout); sys.stderr.write(result.stderr)
+    bad=any(x in (result.stdout+result.stderr).lower() for x in ('error','stack traceback','unknown request'))
+    sys.exit(result.returncode or int(bad))
+os.execv(REAL,[REAL,*prefix,*args])

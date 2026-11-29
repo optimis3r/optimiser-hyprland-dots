@@ -1,0 +1,58 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+root=${VESPER_ROOT:?}
+source "$root/desktop/profile"
+theme=$1
+variant=$2
+runtime=$3
+data="${XDG_DATA_HOME:-$HOME/.local/share}"
+settings="${XDG_CONFIG_HOME:-$HOME/.config}"
+cursor_theme=Vesper-Plus
+cursor="$data/icons/$cursor_theme"
+system_state="/var/lib/vesper/theme"
+
+mkdir -p -- "$data/fonts/vesper" "$settings/gtk-3.0" "$cursor/cursors"
+fonts_changed=0
+for font in "$root"/assets/fonts/*.ttf; do
+    destination="$data/fonts/vesper/${font##*/}"
+    if ! cmp -s -- "$font" "$destination"; then
+        install -m 644 -- "$font" "$destination"
+        fonts_changed=1
+    fi
+done
+if (( fonts_changed )); then fc-cache "$data/fonts/vesper"; fi
+
+"$root/bin/sync-thunar" "$theme"
+
+cursor_source="$root/cursor/vesper-plus/hyprcursors/left_ptr/plus.svg"
+if [[ ! -s $cursor/cursors/left_ptr || $cursor_source -nt $cursor/cursors/left_ptr ]]; then
+    python "$root/cursor/build-xcursor.py" "$cursor_source" "$cursor/cursors/left_ptr"
+    for alias in arrow default top_left_arrow left-arrow context-menu; do
+        ln -sfn left_ptr "$cursor/cursors/$alias"
+    done
+fi
+if [[ ! -s $cursor/manifest.hl || $cursor_source -nt $cursor/manifest.hl ]]; then
+    stage=$(mktemp -d "$runtime/cursor.XXXXXXXX")
+    trap 'rm -rf -- "$stage"' EXIT
+    hyprcursor-util --create "$root/cursor/vesper-plus" --output "$stage" >/dev/null
+    install -m 644 -- "$stage/theme_$cursor_theme/manifest.hl" "$cursor/manifest.hl"
+    cp -a -- "$stage/theme_$cursor_theme/hyprcursors" "$cursor/"
+fi
+printf '[Icon Theme]\nName=Vesper Plus\nInherits=Adwaita\n' > "$cursor/index.theme"
+
+# GDK on Wayland also reads the user's GTK settings before an XSettings manager exists.
+kwriteconfig6 --file "$settings/gtk-3.0/settings.ini" --group Settings --key gtk-cursor-theme-name "$cursor_theme"
+kwriteconfig6 --file "$settings/gtk-3.0/settings.ini" --group Settings --key gtk-cursor-theme-size 24
+gsettings set org.gnome.desktop.interface cursor-theme "$cursor_theme"
+gsettings set org.gnome.desktop.interface cursor-size 24
+hyprctl setcursor "$cursor_theme" 24 >/dev/null
+
+if [[ -f $system_state && -w $system_state ]]; then
+    printf '%s\n' "$theme" > "$system_state"
+fi
+
+for target in "$(kitty_runtime)"/kitty-*; do
+    [[ -S $target ]] || continue
+    /usr/bin/kitten @ --to "unix:$target" load-config --no-response -- "$variant/kitty/kitty.conf" || true
+done

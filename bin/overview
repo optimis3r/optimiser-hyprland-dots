@@ -1,0 +1,5 @@
+#!/usr/bin/bash
+set -euo pipefail
+root=${VESPER_ROOT:?}
+case "${1:-}" in toggle|calendar|network|power|close) ;; *) exit 2 ;; esac
+exec /usr/bin/qs ipc --path "$root/shell" call desktop "$1"

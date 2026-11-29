@@ -1,0 +1,18 @@
+return {
+    active = "rgba(dad9d7ff)",
+    inactive = "rgba(3e3e41ff)",
+    gaps_in = 8,
+    gaps_out = 18,
+    rounding = 12,
+    arrive = {{0.19, 0.84}, {0.27, 1}},
+    open_ms = 225,
+    open = "popin 95%",
+    close_ms = 145,
+    close = "popin 97%",
+    workspace_ms = 230,
+    workspace = "slidefadevert 14%",
+    launcher = "slide top",
+    drawer = "slide right",
+    stiffness = 305,
+    damping = 36,
+}

@@ -1,0 +1,31 @@
+window.background, dialog.background, menu, popover > contents, tooltip.background {
+  color: @ink;
+  border-radius: 14px;
+  border: 1px solid alpha(@accent, 0.38);
+}
+window > .titlebar, window > headerbar, notebook > header, notebook > stack,
+scrolledwindow, viewport, list, listview, columnview, treeview.view {
+  background-color: transparent;
+  background-image: none;
+  color: @ink;
+}
+button, entry, combobox, spinbutton {
+  color: @ink;
+  border-radius: 8px;
+}
+button { background: alpha(@panel, 0.35); }
+button:hover, button:checked, row:selected { background: alpha(@focus, 0.52); }
+entry { background: alpha(@surface, 0.25); }
+entry:focus { border-color: @accent; }
+scale highlight, progressbar progress { background: @accent; }
+@define-color headerbar_bg_color alpha(@panel, 0.25);
+@define-color headerbar_fg_color @ink;
+@define-color accent_bg_color @focus;
+@define-color accent_fg_color @ink;
+@define-color accent_color @accent;
+
+window > headerbar, window > .titlebar { color: @ink; box-shadow: none; }
+treeview.view:selected, treeview.view:selected:focus, row:selected {
+  background: alpha(@focus, 0.62);
+  color: @ink;
+}

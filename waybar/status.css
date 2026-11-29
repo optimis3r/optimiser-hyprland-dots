@@ -1,0 +1,44 @@
+window#waybar #custom-network, window#waybar #bluetooth, window#waybar #battery,
+window#waybar #pulseaudio, window#waybar #backlight, window#waybar #window, #tray, #clock {
+  color: @muted;
+  padding: 0 7px;
+  transition: background-color 130ms ease, color 130ms ease;
+}
+window#waybar #custom-network, window#waybar #bluetooth, window#waybar #battery,
+window#waybar #pulseaudio, window#waybar #backlight, window#waybar #window {
+  font: 15px "JetBrainsMono Nerd Font";
+}
+window#waybar #custom-network:hover, window#waybar #bluetooth:hover,
+window#waybar #battery:hover, window#waybar #pulseaudio:hover, window#waybar #backlight:hover,
+window#waybar #window:hover, #clock:hover, #custom-lock:hover {
+  background-color: @focus;
+  color: @ink;
+}
+window#waybar #battery.warning, window#waybar #battery.critical { color: @accent; }
+window#waybar #custom-lock, window#waybar #custom-gates, window#waybar #custom-quiet,
+window#waybar #custom-terminal, window#waybar #custom-files, window#waybar #custom-craft,
+window#waybar #custom-capture, window#waybar #custom-system, window#waybar #custom-power,
+window#waybar #custom-notifications {
+  min-width: 30px;
+  padding: 0;
+  border-radius: 5px;
+  background-position: center;
+  background-size: 16px;
+}
+#custom-lock { background-image: url("../icons/lock.svg"); background-repeat: no-repeat; }
+
+window#waybar #custom-notifications.notification,
+window#waybar #custom-notifications.dnd-notification,
+window#waybar #custom-quiet.dnd-none, window#waybar #custom-quiet.dnd-notification {
+  box-shadow: inset 0 -1px @accent;
+}
+window#waybar #custom-exit {
+  padding-left: 28px;
+  padding-right: 7px;
+  background-position: 7px center;
+  background-size: 15px;
+}
+window#waybar #workspaces button {
+  min-width: 20px;
+  padding: 0 3px;
+}

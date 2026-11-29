@@ -1,0 +1,6 @@
+{"label":"lock","action":"true","text":"Lock","keybind":"l"}
+{"label":"hibernate","action":"true","text":"Hibernate","keybind":"h"}
+{"label":"logout","action":"true","text":"Sign out","keybind":"e"}
+{"label":"reboot","action":"true","text":"Restart","keybind":"r"}
+{"label":"suspend","action":"true","text":"Suspend","keybind":"s"}
+{"label":"shutdown","action":"true","text":"Shut down","keybind":"p"}

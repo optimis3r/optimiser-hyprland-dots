@@ -1,0 +1,5 @@
+#!/usr/bin/bash
+set -euo pipefail
+variant=${VESPER_THEME_DIR:-${VESPER_ROOT:?}}
+export VESPER_LOCK_IMAGE="$variant/assets/underlay.jpg"
+exec /usr/bin/hyprlock --config "$variant/hyprlock.conf" "$@"

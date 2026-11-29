@@ -1,0 +1,93 @@
+{
+  "name": "sanguine",
+  "position": "top",
+  "layer": "top",
+  "fixed-center": false,
+  "height": 34,
+  "margin-left": 12,
+  "margin-right": 12,
+  "modules-left": [
+    "custom/launcher",
+    "hyprland/workspaces",
+    "custom/lock",
+    "hyprland/window"
+  ],
+  "modules-center": [
+    "clock"
+  ],
+  "modules-right": [
+    "custom/capture",
+    "custom/system",
+    "pulseaudio",
+    "backlight",
+    "custom/network",
+    "bluetooth",
+    "battery",
+    "tray",
+    "custom/notifications",
+    "custom/power"
+  ],
+  "clock": {
+    "format": "{:%H:%M}",
+    "tooltip-format": "{:%A, %d %B %Y}",
+    "on-click": "vesper calendar"
+  },
+  "hyprland/workspaces": {
+    "format": "{icon}",
+    "format-icons": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
+      "4": "4",
+      "5": "5",
+      "6": "6",
+      "special": "◇",
+      "default": "·"
+    },
+    "persistent-workspaces": {
+      "*": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    "show-special": true,
+    "disable-scroll": true,
+    "sort-by-number": true
+  },
+  "custom/notifications": {
+    "format": " ",
+    "tooltip-format": "Notifications",
+    "on-click": "swaync-client --toggle-panel",
+    "on-click-right": "swaync-client --toggle-dnd"
+  },
+  "custom/launcher": {
+    "format": "Sanguine",
+    "tooltip-format": "Applications",
+    "on-click": "vesper launcher"
+  },
+  "custom/capture": {
+    "format": " ",
+    "tooltip-format": "Copy a selected region",
+    "on-click": "vesper capture"
+  },
+  "custom/system": {
+    "format": " ",
+    "tooltip-format": "Open the system monitor",
+    "on-click": "vesper system"
+  },
+  "custom/power": {
+    "format": " ",
+    "tooltip-format": "Power menu",
+    "on-click": "vesper power"
+  },
+  "custom/exit": {
+    "format": "Exit preview",
+    "on-click": "vesper exit-preview",
+    "tooltip-format": "Close preview"
+  },
+  "margin-top": 8
+}

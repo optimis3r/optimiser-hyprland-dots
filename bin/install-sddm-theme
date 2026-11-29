@@ -1,0 +1,55 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+source "$root/desktop/profile"
+target=/usr/share/sddm/themes/vesper
+state=/var/lib/vesper
+sddm_config=/etc/sddm.conf
+user_id=${PKEXEC_UID:-${SUDO_UID:-}}
+if [[ $EUID != 0 || ! $user_id =~ ^[1-9][0-9]*$ ]]; then
+    printf 'Run this installer as your desktop user with sudo or pkexec.\n' >&2
+    exit 1
+fi
+
+initial=${1:-vesper}
+profile_directory "$initial" >/dev/null
+for profile in "${themes[@]}"; do
+    test -r "$(wallpaper_path "$profile")"
+done
+
+# The greeter reads only copied assets in the system theme directory.
+install -d -m 755 -- "$target"/{wallpapers,fonts} "$state"
+install -m 644 -- "$root"/sddm/{Main.qml,metadata.desktop,theme.conf} "$root/shell/Palettes.js" "$target/"
+install -m 644 -- "$root"/assets/fonts/* "$target/fonts/"
+for profile in "${themes[@]}"; do
+    image=$(wallpaper_path "$profile")
+    if [[ $image == *.jpg ]]; then
+        install -m 644 -- "$image" "$target/wallpapers/$profile.jpg"
+    else
+        /usr/bin/magick "$image" -quality 92 "$target/wallpapers/$profile.jpg"
+        chmod 644 "$target/wallpapers/$profile.jpg"
+    fi
+done
+
+if [[ ! -e $state/theme ]]; then
+    install -m 644 -o "$user_id" /dev/null "$state/theme"
+fi
+# Do not follow or write a replacement supplied outside the root-owned state directory.
+if [[ -L $state/theme || ! -f $state/theme || $(stat -c %u "$state/theme") != "$user_id" ]]; then
+    printf 'Unexpected owner or file type for %s/theme.\n' "$state" >&2
+    exit 1
+fi
+printf '%s\n' "$initial" > "$state/theme"
+if [[ -f $sddm_config && ! -e $sddm_config.vesper-backup ]]; then
+    cp -p -- "$sddm_config" "$sddm_config.vesper-backup"
+fi
+existing=$(kreadconfig6 --file "$sddm_config" --group General --key GreeterEnvironment)
+updated=
+IFS=, read -ra environment <<< "$existing"
+for entry in "${environment[@]}"; do
+    if [[ -n $entry && $entry != QML_XHR_ALLOW_FILE_READ=* ]]; then updated+="$entry,"; fi
+done
+kwriteconfig6 --file "$sddm_config" --group General --key GreeterEnvironment "${updated}QML_XHR_ALLOW_FILE_READ=1"
+kwriteconfig6 --file "$sddm_config" --group Theme --key Current vesper
+printf 'Installed the Vesper greeter. SDDM will load it the next time the login screen starts.\n'

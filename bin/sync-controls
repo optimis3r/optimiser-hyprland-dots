@@ -1,0 +1,28 @@
+#!/usr/bin/bash
+set -euo pipefail
+variant=${VESPER_THEME_DIR:?}
+root=${VESPER_ROOT:?}
+data="${XDG_DATA_HOME:-$HOME/.local/share}"
+theme="Vesper-${VESPER_THEME^}-Controls"
+image="$variant/assets/popup.png"
+image=${image//\\/\\\\}
+image=${image//\"/\\\"}
+
+for version in gtk-3.0 gtk-4.0; do
+    if [[ $version == gtk-3.0 ]]; then
+        base=Adwaita/gtk-contained-dark.css
+    else
+        base=Default/gtk-dark.css
+    fi
+    directory="$data/themes/$theme/$version"
+    mkdir -p -- "$directory"
+    temporary=$(mktemp "$directory/css.XXXXXXXX")
+    {
+        printf '@import url("resource:///org/gtk/libgtk/theme/%s");\n' "$base"
+        sed -n '/^@define-color/p' "$variant/waybar/style.css"
+        printf 'window.background, dialog.background, menu, popover > contents, tooltip.background {\n  background-color: transparent; background-image: url("%s");\n  background-size: cover; background-position: center;\n}\n' "$image"
+        cat -- "$root/gtk/controls.css"
+    } > "$temporary"
+    chmod 644 "$temporary"
+    mv -f -- "$temporary" "$directory/gtk.css"
+done

@@ -1,0 +1,55 @@
+configuration {
+  show-icons: false;
+  display-drun: "Apps";
+  display-filebrowser: "Files";
+  display-run: "Run";
+  display-window: "Windows";
+  drun-display-format: "{name}";
+}
+* {
+  surface: #242c27;
+  panel: #303a2f;
+  edge: #55634a;
+  ink: #e5e1c9;
+  muted: #c2bea5;
+  accent: #bbcb99;
+  focus: #3e5039;
+  background-color: transparent;
+  text-color: @ink;
+  font: "JetBrains Mono 11";
+}
+window {
+  location: center; anchor: center; width: 650px;
+  padding: 22px;
+  border: 1px;
+  border-color: @edge;
+  border-radius: 16px;
+  transparency: "real";
+  background-color: transparent;
+}
+mainbox { children: [ inputbar, mode-switcher, listview, message ]; spacing: 12px; }
+inputbar {
+  children: [ prompt, entry ];
+  spacing: 16px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  background-color: rgba(36, 44, 39, 0.25);
+}
+prompt { font: "JetBrains Mono 16"; text-color: @accent; }
+entry { placeholder: "Search"; placeholder-color: @muted; vertical-align: 0.5; }
+listview { columns: 2; lines: 4; fixed-height: false; scrollbar: false; spacing: 6px; }
+element {
+  padding: 9px 11px;
+  children: [ element-text ];
+  background-color: rgba(36, 44, 39, 0.25);
+  border-radius: 7px;
+}
+element selected.normal, element selected.active, element selected.urgent {
+  background-color: rgba(62, 80, 57, 0.52);
+  text-color: @ink;
+}
+element-text { text-color: inherit; vertical-align: 0.5; highlight: underline; }
+button { padding: 8px; text-color: @muted; border-radius: 7px; background-color: rgba(36, 44, 39, 0.25); }
+button selected { text-color: @ink; background-color: rgba(62, 80, 57, 0.52); }
+mode-switcher { spacing: 5px; }
+textbox { text-color: @muted; }

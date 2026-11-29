@@ -1,0 +1,18 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+root=${VESPER_ROOT:?}
+variant=${VESPER_THEME_DIR:-$root}
+source "$root/desktop/profile"
+read_profile
+export PATH="$root/bin:$root/bin/apps:$PATH"
+options=()
+if [[ -n ${XDG_RUNTIME_DIR:-} && -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+    runtime=$(kitty_runtime)
+    mkdir -p -- "$runtime"
+    socket="$runtime/kitty-{kitty_pid}"
+    if (( ${#socket} < 106 )); then
+        options=(--override allow_remote_control=socket-only --listen-on "unix:$socket")
+    fi
+fi
+exec /usr/bin/kitty "${options[@]}" --config "$variant/kitty/kitty.conf" --override shell=vesper-shell "$@"

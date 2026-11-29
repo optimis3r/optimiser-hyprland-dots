@@ -1,0 +1,94 @@
+{
+  "name": "infernum",
+  "position": "top",
+  "layer": "top",
+  "fixed-center": false,
+  "margin-top": 8,
+  "margin-left": 12,
+  "modules-left": [
+    "custom/launcher",
+    "custom/gates",
+    "custom/lock",
+    "hyprland/window"
+  ],
+  "modules-center": [
+    "hyprland/workspaces"
+  ],
+  "modules-right": [
+    "custom/quiet",
+    "pulseaudio",
+    "backlight",
+    "clock",
+    "custom/network",
+    "bluetooth",
+    "battery",
+    "tray",
+    "custom/notifications",
+    "custom/power"
+  ],
+  "clock": {
+    "format": "{:%H:%M}",
+    "tooltip-format": "{:%A, %d %B %Y}",
+    "on-click": "vesper calendar"
+  },
+  "hyprland/workspaces": {
+    "format": "{icon}",
+    "format-icons": {
+      "1": "01",
+      "2": "02",
+      "3": "03",
+      "4": "04",
+      "5": "05",
+      "special": "◇",
+      "default": "·"
+    },
+    "persistent-workspaces": {
+      "*": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    "show-special": true,
+    "disable-scroll": true,
+    "sort-by-number": true
+  },
+  "custom/notifications": {
+    "format": " ",
+    "tooltip-format": "Notifications",
+    "on-click": "swaync-client --toggle-panel",
+    "on-click-right": "swaync-client --toggle-dnd"
+  },
+  "custom/launcher": {
+    "format": "Infernum",
+    "tooltip-format": "Applications",
+    "on-click": "vesper launcher"
+  },
+  "custom/gates": {
+    "format": " ",
+    "tooltip-format": "Jump to a workspace",
+    "on-click": "vesper gates"
+  },
+  "custom/quiet": {
+    "format": " ",
+    "tooltip-format": "Toggle do not disturb",
+    "on-click": "vesper quiet",
+    "exec": "swaync-client --subscribe-waybar",
+    "return-type": "json",
+    "escape": true
+  },
+  "custom/power": {
+    "format": " ",
+    "tooltip-format": "Power menu",
+    "on-click": "vesper power"
+  },
+  "custom/exit": {
+    "format": "Exit preview",
+    "on-click": "vesper exit-preview",
+    "tooltip-format": "Close preview"
+  },
+  "height": 36,
+  "margin-right": 12
+}

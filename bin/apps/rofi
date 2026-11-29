@@ -1,0 +1,16 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+root=${VESPER_THEME_DIR:-${VESPER_ROOT:?}}
+config=(-no-config)
+for arg in "$@"; do
+    if [[ $arg == -config ]]; then
+        config=()
+        break
+    fi
+done
+image="$root/assets/popup.png"
+image=${image//\\/\\\\}
+image=${image//\"/\\\"}
+exec /usr/bin/rofi "${config[@]}" "$@" -theme "$root/rofi/vesper.rasi" \
+    -theme-str "window { background-image: url(\"$image\", width); }"

@@ -1,0 +1,64 @@
+# Sourced by Vesper commands to resolve the saved profile.
+config="${XDG_CONFIG_HOME:-$HOME/.config}/vesper"
+themes=(vesper infernum sanguine overgrowth icarus)
+theme_labels=("Vesper · Black Gothic" "Infernum · Purple Gothic" "Sanguine · Red Gothic" "Overgrowth · Minecraft" "Icarus")
+
+profile_directory() {
+    case "$1" in
+        vesper) printf '%s\n' "$root" ;;
+        infernum|sanguine|overgrowth|icarus) printf '%s/themes/%s\n' "$root" "$1" ;;
+        *) return 2 ;;
+    esac
+}
+
+wallpaper_path() {
+    local directory
+    directory=$(profile_directory "$1") || return 2
+    case "$1" in
+        vesper) printf '%s/assets/tracery.jpg\n' "$directory" ;;
+        overgrowth) printf '%s/assets/wallpaper.png\n' "$directory" ;;
+        *) printf '%s/assets/wallpaper.jpg\n' "$directory" ;;
+    esac
+}
+
+read_profile() {
+    theme=${VESPER_THEME:-vesper}
+    if [[ ${VESPER_NESTED:-0} != 1 && -r $config/theme ]]; then
+        read -r theme < "$config/theme" || true
+    fi
+    variant=$(profile_directory "$theme") || { theme=vesper; variant=$root; }
+    export VESPER_THEME="$theme" VESPER_THEME_DIR="$variant"
+}
+
+current_wallpaper() {
+    local custom
+    if [[ ${VESPER_NESTED:-0} != 1 && -r $config/wallpaper ]] &&
+        read -r custom < "$config/wallpaper" && [[ -r $custom ]]; then
+        printf '%s\n' "$custom"
+    else
+        wallpaper_path "$theme"
+    fi
+}
+
+show_wallpaper() {
+    local profile=$1 image=$2
+    local options=(--transition-duration 0.72 --transition-fps 60 --transition-bezier 0.23,1,0.32,1)
+    case "$profile" in
+        vesper) options+=(--transition-type fade) ;;
+        infernum) options+=(--transition-type grow --transition-pos 0.24,0.76) ;;
+        sanguine) options+=(--transition-type wipe --transition-angle 24) ;;
+        overgrowth) options+=(--transition-type wave --transition-angle 90 --transition-wave 22,30) ;;
+        icarus) options+=(--transition-type outer --transition-pos 0.54,0.49) ;;
+    esac
+    if [[ ${VESPER_REDUCED_MOTION:-0} == 1 || $(cat "$config/motion" 2>/dev/null || true) == reduced ]]; then
+        options=(--transition-type fade --transition-duration 0.22 --transition-fps 60)
+    fi
+    if [[ $profile == overgrowth && $image == "$(wallpaper_path "$profile")" ]]; then
+        options+=(--filter Nearest)
+    fi
+    /usr/bin/awww img --namespace vesper "${options[@]}" "$image"
+}
+
+kitty_runtime() {
+    printf '%s/vesper-kitty/%s\n' "${XDG_RUNTIME_DIR:?}" "${HYPRLAND_INSTANCE_SIGNATURE#*_}"
+}

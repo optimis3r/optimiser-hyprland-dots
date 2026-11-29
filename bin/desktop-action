@@ -1,0 +1,210 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+root=${VESPER_ROOT:?}
+runner="$root/bin/vesper"
+source "$root/desktop/profile"
+read_profile
+runtime="${XDG_RUNTIME_DIR:?}/vesper-${HYPRLAND_INSTANCE_SIGNATURE:?}"
+ctl=/usr/bin/hyprctl
+wallpaper_click=(-me-select-entry "" -me-accept-entry MousePrimary)
+
+menu() {
+    local prompt=$1
+    shift
+    printf '%s\n' "$@" | rofi -dmenu -p "$prompt" -no-custom
+}
+
+save_setting() {
+    mkdir -p -- "$config"
+    local temporary
+    temporary=$(mktemp "$config/setting.XXXXXXXX")
+    printf '%s\n' "$2" > "$temporary"
+    mv -f -- "$temporary" "$config/$1"
+}
+
+refresh() {
+    local pid
+    if [[ -r $runtime/session.pid ]] && read -r pid < "$runtime/session.pid"; then
+        if [[ $pid =~ ^[0-9]+$ ]] && [[ -r /proc/$pid/cmdline ]] &&
+           tr '\0' '\n' < "/proc/$pid/cmdline" | grep -Fxq "$runner"; then
+            kill -TERM "$pid" 2>/dev/null || true
+        fi
+        for ((try=0; try<45; try++)); do
+            [[ -e $runtime/session.pid ]] || break
+            sleep .1
+        done
+    fi
+    local entry
+    printf -v entry '%q' "$runner"
+    "$ctl" dispatch "hl.dsp.exec_cmd([=[${entry} session]=])"
+}
+
+sync_profile() {
+    [[ ${VESPER_NESTED:-0} != 1 ]] || return 0
+    "$root/bin/sync-appearance" "$theme" "$variant" "$runtime"
+}
+
+apply_profile() {
+    local new_theme=$1 custom=${2:-} image errors
+    image=$(wallpaper_path "$new_theme") || return 2
+    if [[ ${VESPER_NESTED:-0} == 1 ]]; then
+        "$runner" preview "$new_theme"
+        return
+    fi
+    if [[ -n $custom ]]; then
+        custom=$(realpath -e -- "$custom") || return 2
+        [[ -r $custom && -f $custom && $custom != *$'\n'* ]] || return 2
+        image=$custom
+    fi
+    mkdir -p -- "$runtime"
+    exec 7>"$runtime/theme.lock"
+    flock 7
+    if ! show_wallpaper "$new_theme" "$image"; then
+        notify-send -a Vesper "Wallpaper could not be displayed" "$image" || true
+        return 1
+    fi
+    if [[ -n $custom ]]; then
+        save_setting wallpaper "$custom"
+    else
+        rm -f -- "$config/wallpaper"
+    fi
+    save_setting theme "$new_theme"
+    read_profile
+    "$ctl" reload >/dev/null
+    errors=$("$ctl" configerrors)
+    if [[ $errors == *[![:space:]]* ]]; then
+        printf '%s\n' "$errors" >&2
+    fi
+    refresh
+}
+
+pick_theme() {
+    local prompt=$1 selection
+    shift
+    selection=$(printf '%s\n' "${theme_labels[@]}" | rofi -dmenu -no-custom -format i -p "$prompt" "$@") || return 1
+    [[ $selection =~ ^[0-4]$ ]] || return 1
+    printf '%s\n' "${themes[selection]}"
+}
+
+case "$1" in
+    services)
+        [[ ${VESPER_NESTED:-0} != 1 ]] || exit 0
+        mkdir -p -- "$runtime"
+        exec 8>"$runtime/services.lock"
+        flock -n 8 || exit 0
+        for service in 'nm-applet --indicator' 'blueman-applet' '/usr/lib/hyprpolkitagent/hyprpolkitagent'; do
+            read -ra args <<< "$service"
+            if command -v "${args[0]}" >/dev/null && ! pgrep -xu "$UID" "${args[0]##*/}" >/dev/null; then
+                "${args[@]}" 8>&- &
+            fi
+        done
+        dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP || true
+        "$root/bin/utility/Hyprsunset.sh" init 8>&- &
+        wl-paste --type text --watch cliphist store 8>&- &
+        wl-paste --type image --watch cliphist store 8>&- &
+        hypridle -c "$root/desktop/hypridle.conf" 8>&- &
+        wait
+        ;;
+    refresh) refresh ;;
+    sync-profile) sync_profile ;;
+    toggle-bar)
+        if [[ -r $runtime/bar.pid ]] && read -r pid < "$runtime/bar.pid" &&
+           [[ $pid =~ ^[0-9]+$ && -r /proc/$pid/cmdline ]] &&
+           tr '\0' '\n' < "/proc/$pid/cmdline" | grep -Fxq "$root/bin/waybar-autohide"; then
+            kill -USR1 "$pid"
+        fi
+        ;;
+    choose-theme)
+        selected=$(pick_theme Theme) || exit 0
+        apply_profile "$selected"
+        ;;
+    apply-theme)
+        apply_profile "${2:-}" "${3:-}"
+        ;;
+    choose-motion)
+        selected=$(menu "Motion" Full Reduced) || exit 0
+        save_setting motion "${selected,,}"
+        "$ctl" reload
+        refresh
+        ;;
+    choose-wallpaper)
+        selected=$(printf '%s\n' "${theme_labels[@]}" "Open image file…" |
+            rofi -dmenu -no-custom -format i -p Wallpaper "${wallpaper_click[@]}") || exit 0
+        if [[ $selected =~ ^[0-4]$ ]]; then
+            apply_profile "${themes[selected]}"
+            exit
+        fi
+        [[ $selected == 5 ]] || exit 0
+        # Rofi appends the file path to this command as a separate argument.
+        printf -v command '%q apply-wallpaper' "$runner"
+        command=${command//\\/\\\\}
+        command=${command//\"/\\\"}
+        exec rofi -show filebrowser -display-filebrowser Wallpaper "${wallpaper_click[@]}" \
+            -theme-str "filebrowser { command: \"$command\"; }"
+        ;;
+    apply-wallpaper)
+        image=${2:-}
+        [[ -f $image ]] || exit 2
+        for profile in "${themes[@]}"; do
+            if cmp -s -- "$image" "$(wallpaper_path "$profile")"; then
+                apply_profile "$profile"
+                exit
+            fi
+        done
+        selected=$(pick_theme "Wallpaper palette" "${wallpaper_click[@]}") || exit 0
+        apply_profile "$selected" "$image"
+        ;;
+    random-wallpaper)
+        read_profile
+        available=()
+        for profile in "${themes[@]}"; do
+            if [[ $profile != "$theme" ]]; then available+=("$profile"); fi
+        done
+        apply_profile "${available[RANDOM % ${#available[@]}]}"
+        ;;
+    wallpaper-effects)
+        selected=$(menu "Wallpaper effect" Original Monochrome Dim) || exit 0
+        read_profile
+        original=$(current_wallpaper)
+        if [[ $selected == Original ]]; then
+            show_wallpaper "$theme" "$original"
+        else
+            mkdir -p -- "$runtime"
+            output="$runtime/wallpaper-effect.jpg"
+            if [[ $selected == Monochrome ]]; then
+                magick "$original" -colorspace gray "$output"
+            else
+                magick "$original" -evaluate multiply 0.60 "$output"
+            fi
+            show_wallpaper "$theme" "$output"
+        fi
+        ;;
+    key-help)
+        "$ctl" binds -j | jq -r '.[] | select(.description != "") | "\(.modmask)\t\(.key)\t\(.description)"' |
+        awk -F '\t' '{m=$1; s=""; if(int(m/64)%2) s=s "Super + "; if(int(m/8)%2) s=s "Alt + "; if(int(m/4)%2) s=s "Ctrl + "; if(m%2) s=s "Shift + "; print s $2 "   " $3}' |
+        rofi -dmenu -no-custom -p "Shortcuts" >/dev/null || true
+        ;;
+    quick-settings)
+        selected=$(menu "Quick settings" Theme Wallpaper Motion "Toggle blur" "Toggle game mode" "Toggle layout" Power) || exit 0
+        case "$selected" in
+            Theme) exec "$runner" choose-theme ;;
+            Wallpaper) exec "$runner" choose-wallpaper ;;
+            Motion) exec "$runner" choose-motion ;;
+            "Toggle blur") exec "$runner" blur ;;
+            "Toggle game mode") exec "$runner" game ;;
+            "Toggle layout") exec "$runner" layout ;;
+            Power) exec "$runner" power ;;
+        esac
+        ;;
+    blur)
+        "$ctl" eval 'hl.config({decoration={blur={enabled=not hl.get_config("decoration.blur.enabled")}}})'
+        ;;
+    game)
+        "$ctl" eval 'local enabled = hl.get_config("animations.enabled"); hl.config({animations={enabled=not enabled},decoration={blur={enabled=not enabled},shadow={enabled=not enabled}}})'
+        ;;
+    layout)
+        "$ctl" eval 'local current = hl.get_config("general.layout"); hl.config({general={layout=current == "master" and "dwindle" or "master"}})'
+        ;;
+    *) exit 2 ;;
+esac

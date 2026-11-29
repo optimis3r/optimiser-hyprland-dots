@@ -1,0 +1,66 @@
+{
+  "logo": {
+    "width": 32,
+    "height": 15,
+    "padding": {
+      "left": 0,
+      "right": 4,
+      "top": 0
+    }
+  },
+  "display": {
+    "separator": "  ",
+    "color": {
+      "keys": "#b7b7b8",
+      "output": "#efeeeb"
+    }
+  },
+  "modules": [
+    {
+      "type": "custom",
+      "format": "━  ICARUS  ━",
+      "outputColor": "#f5f3f1"
+    },
+    "break",
+    {
+      "type": "os",
+      "key": "OS",
+      "keyColor": "#f5f3f1"
+    },
+    {
+      "type": "wm",
+      "key": "Compositor",
+      "keyColor": "#f5f3f1"
+    },
+    {
+      "type": "terminal",
+      "key": "Terminal",
+      "keyColor": "#f5f3f1"
+    },
+    {
+      "type": "cpu",
+      "key": "CPU",
+      "keyColor": "#f5f3f1"
+    },
+    {
+      "type": "gpu",
+      "key": "GPU",
+      "keyColor": "#f5f3f1"
+    },
+    {
+      "type": "memory",
+      "key": "Memory",
+      "keyColor": "#f5f3f1"
+    },
+    {
+      "type": "disk",
+      "key": "Storage",
+      "keyColor": "#f5f3f1"
+    },
+    {
+      "type": "uptime",
+      "key": "Uptime",
+      "keyColor": "#f5f3f1"
+    }
+  ]
+}

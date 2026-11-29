@@ -1,0 +1,156 @@
+#!/usr/bin/python
+import json
+import os
+from pathlib import Path
+import shlex
+import signal
+import socket
+import subprocess
+import sys
+import time
+
+EDGE = 10
+KEEP_VISIBLE = 62
+HIDE_DELAY = 0.28
+POLL_INTERVAL = 0.045
+
+
+def query(ipc, name):
+    with socket.socket(socket.AF_UNIX) as client:
+        client.settimeout(0.25)
+        client.connect(str(ipc))
+        client.sendall(f"j/{name}".encode())
+        return json.load(client.makefile("rb"))
+
+
+def distance_from_top(cursor, monitors):
+    for monitor in monitors:
+        width, height = monitor["width"], monitor["height"]
+        if monitor["transform"] % 2:
+            width, height = height, width
+        x = cursor["x"] - monitor["x"]
+        y = cursor["y"] - monitor["y"]
+        scale = monitor["scale"]
+        if 0 <= x < width / scale and 0 <= y < height / scale:
+            return y
+    return float("inf")
+
+
+def poll(bar, ipc):
+    visible = False
+    pinned = False
+    suppress_edge = False
+    manual = False
+    stopping = False
+
+    def toggle(*_):
+        nonlocal manual
+        manual = True
+
+    def stop(*_):
+        nonlocal stopping
+        stopping = True
+
+    signal.signal(signal.SIGUSR1, toggle)
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+
+    monitors = []
+    monitor_update = 0.0
+    last_near = 0.0
+    ready = False
+    while not stopping and bar.poll() is None:
+        now = time.monotonic()
+        try:
+            if not ready:
+                status = Path(f"/proc/{bar.pid}/status").read_text()
+                caught = int(status.split("SigCgt:", 1)[1].split()[0], 16)
+                required = (1 << (signal.SIGUSR1 - 1)) | (1 << (signal.SIGUSR2 - 1))
+                ready = caught & required == required
+            if now >= monitor_update:
+                monitors = query(ipc, "monitors")
+                monitor_update = now + 1.0
+            distance = distance_from_top(query(ipc, "cursorpos"), monitors)
+        except (OSError, ValueError):
+            if not ipc.exists():
+                break
+        else:
+            if ready:
+                if distance >= EDGE:
+                    suppress_edge = False
+                if manual:
+                    pinned = not visible
+                    suppress_edge = visible and distance < EDGE
+                    desired = pinned
+                    manual = False
+                elif visible:
+                    if distance < KEEP_VISIBLE:
+                        last_near = now
+                    desired = pinned or now - last_near < HIDE_DELAY
+                else:
+                    desired = distance < EDGE and not suppress_edge
+                if desired != visible:
+                    bar.send_signal(signal.SIGUSR1 if desired else signal.SIGUSR2)
+                    visible = desired
+                    last_near = now
+        time.sleep(POLL_INTERVAL)
+
+
+def waybar_env(runtime):
+    environment = os.environ.copy()
+    source = Path(__file__).resolve().parent.parent / "waybar" / "reveal.c"
+    library = runtime / "waybar-reveal.so"
+    if not library.exists() or source.stat().st_mtime_ns > library.stat().st_mtime_ns:
+        pending = library.with_suffix(".tmp")
+        try:
+            flags = subprocess.check_output(
+                ["pkg-config", "--cflags", "--libs", "gtk+-3.0", "gtk-layer-shell-0"],
+                text=True,
+            )
+            subprocess.run(
+                ["cc", "-Wall", "-Wextra", "-O2", "-shared", "-fPIC", str(source),
+                 "-o", str(pending), *shlex.split(flags), "-lm"],
+                check=True,
+            )
+            pending.replace(library)
+        except (OSError, subprocess.CalledProcessError) as error:
+            print(f"Waybar will use its built-in visibility modes: {error}", file=sys.stderr)
+            return environment
+        finally:
+            pending.unlink(missing_ok=True)
+    environment["LD_PRELOAD"] = str(library)
+    return environment
+
+
+def main():
+    runtime, config, style = map(Path, sys.argv[1:])
+    ipc = Path(os.environ["XDG_RUNTIME_DIR"]) / "hypr" / os.environ["HYPRLAND_INSTANCE_SIGNATURE"] / ".socket.sock"
+    override = runtime / "waybar-auto.json"
+    override.write_text(json.dumps({
+        "include": [str(config)],
+        "start_hidden": True,
+        "exclusive": True,
+        "layer": "top",
+        "modes": {"invisible": {"layer": "top", "exclusive": False, "passthrough": True, "visible": False}},
+        "name": "vesper-waybar",
+        "on-sigusr1": "show",
+        "on-sigusr2": "hide",
+    }))
+    pid = runtime / "bar.pid"
+    bar = subprocess.Popen(["/usr/bin/waybar", "-c", str(override), "-s", str(style)], env=waybar_env(runtime))
+    pid.write_text(f"{os.getpid()}\n")
+    try:
+        poll(bar, ipc)
+    finally:
+        pid.unlink(missing_ok=True)
+        if bar.poll() is None:
+            bar.terminate()
+            try:
+                bar.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                bar.kill()
+                bar.wait()
+
+
+if __name__ == "__main__":
+    main()
