@@ -37,6 +37,7 @@ done
 
 (( EUID != 0 )) || fail 'Run as your desktop user. The installer will use sudo for system changes.'
 for profile in "${themes[@]}"; do
+    [[ -s $root/shell/lockscreens/$profile.jpg ]] || fail "Missing lock artwork for $profile. Download the complete repository."
     [[ -r $(wallpaper_path "$profile") ]] || fail "Missing wallpaper for $profile. Download the complete repository."
 done
 

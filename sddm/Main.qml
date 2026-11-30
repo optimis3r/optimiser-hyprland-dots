@@ -4,12 +4,11 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 Rectangle {
-    // A clean install can display the configured default without a theme state file.
-
     id: greeter
 
     property string theme: config.stringValue("DefaultTheme") || "vesper"
     readonly property var profile: Palettes.forTheme(theme)
+    readonly property bool rightAligned: profile.lockSide === "right"
     property bool signingIn: false
     property bool authenticated: false
 
@@ -48,23 +47,21 @@ Rectangle {
 
     Image {
         anchors.fill: parent
-        source: "gothic-unlock-closed.jpg"
+        source: "lockscreens/" + greeter.theme + ".jpg"
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
-        opacity: greeter.authenticated ? 1 : 0.93
-        Behavior on opacity {
-            NumberAnimation { duration: 130; easing.type: Easing.OutCubic }
-        }
     }
 
     ColumnLayout {
         visible: !greeter.authenticated
-        anchors.left: parent.left
+        anchors.left: greeter.rightAligned ? undefined : parent.left
+        anchors.right: greeter.rightAligned ? parent.right : undefined
         anchors.top: parent.top
         anchors.margins: Math.max(24, Math.min(parent.width, parent.height) * 0.05)
         spacing: 2
 
         Text {
+            Layout.alignment: greeter.rightAligned ? Qt.AlignRight : Qt.AlignLeft
             text: Qt.formatTime(clock.now, "HH:mm")
             color: greeter.profile.ink
             font.family: heading.name || greeter.profile.font
@@ -74,7 +71,9 @@ Rectangle {
         }
 
         Text {
-            text: Qt.formatDate(clock.now, "dddd, d MMMM")
+            Layout.alignment: greeter.rightAligned ? Qt.AlignRight : Qt.AlignLeft
+            text: Qt.formatDate(clock.now, greeter.profile.lockDate)
+            font.family: heading.name || greeter.profile.font
             color: greeter.profile.ink
             font.pixelSize: 15
             style: Text.Outline
@@ -97,11 +96,12 @@ Rectangle {
     Rectangle {
         visible: !greeter.authenticated
         width: Math.min(parent.width - 42, parent.width >= 1080 ? parent.width * 0.25 : 350, 390)
-        x: parent.width >= 1080 ? Math.max(24, parent.width * 0.032) : (parent.width - width) / 2
+        readonly property real inset: Math.max(24, parent.width * 0.032)
+        x: parent.width < 1080 ? (parent.width - width) / 2 : greeter.rightAligned ? parent.width - width - inset : inset
         y: parent.width >= 1080 ? (parent.height - height) / 2 : Math.max(48, parent.height - height - 80)
         height: fields.implicitHeight + 46
-        radius: 16
-        color: Qt.alpha(greeter.profile.surface, 0.95)
+        radius: greeter.profile.lockRadius
+        color: Qt.alpha(greeter.profile.surface, 0.88)
         border.color: greeter.profile.edge
 
         ColumnLayout {
@@ -147,7 +147,7 @@ Rectangle {
 
                 Layout.fillWidth: true
                 visible: text.length > 0
-                color: "#ffb4ba"
+                color: greeter.profile.lockError
                 wrapMode: Text.WordWrap
                 font.pixelSize: 13
             }
@@ -170,7 +170,7 @@ Rectangle {
 
                 background: Rectangle {
                     implicitHeight: 40
-                    radius: 8
+                    radius: greeter.profile.lockRadius
                     color: greeter.profile.panel
                     border.color: sessions.activeFocus ? greeter.profile.accent : greeter.profile.edge
                 }
@@ -238,7 +238,7 @@ Rectangle {
 
         background: Rectangle {
             implicitHeight: 44
-            radius: 8
+            radius: greeter.profile.lockRadius
             color: greeter.profile.panel
             border.color: field.activeFocus ? greeter.profile.accent : greeter.profile.edge
         }
@@ -259,7 +259,7 @@ Rectangle {
 
         background: Rectangle {
             implicitHeight: 42
-            radius: 8
+            radius: greeter.profile.lockRadius
             color: action.primary ? (action.hovered ? Qt.lighter(greeter.profile.accent, 1.12) : greeter.profile.accent) : (action.hovered ? Qt.lighter(greeter.profile.panel, 1.25) : greeter.profile.panel)
             border.color: action.activeFocus ? greeter.profile.ink : greeter.profile.edge
         }

@@ -1,10 +1,13 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 Item {
     id: reveal
 
-    required property var palette
+    required property url artwork
+    required property var doorway
     required property int duration
+    required property int frameFade
     property bool reducedMotion: false
     property real opening: 0
 
@@ -18,54 +21,73 @@ Item {
     }
 
     function open() {
-        if (!drawback.running) {
-            cover();
-            drawback.start();
+        if (release.running)
+            return;
+        cover();
+        release.start();
+    }
+
+    SequentialAnimation {
+        id: release
+        NumberAnimation {
+            target: reveal
+            property: reveal.reducedMotion ? "opacity" : "opening"
+            to: reveal.reducedMotion ? 0 : 1
+            duration: reveal.duration
+            easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            target: reveal
+            property: "opacity"
+            to: 0
+            duration: reveal.frameFade
+            easing.type: Easing.InOutSine
         }
     }
 
-    NumberAnimation {
-        id: drawback
-        target: reveal
-        property: reveal.reducedMotion ? "opacity" : "opening"
-        to: reveal.reducedMotion ? 0 : 1
-        duration: reveal.duration
-        easing.type: Easing.BezierSpline
-        easing.bezierCurve: [0.23, 1, 0.32, 1, 1, 1]
-        onFinished: reveal.opacity = 0
-    }
-
-    Rectangle {
+    Loader {
         anchors.fill: parent
-        color: reveal.palette.surface
-        opacity: 0.62 * (1 - reveal.opening)
+        sourceComponent: reveal.reducedMotion ? still : reveal.doorway ? hinged : split
     }
 
-    Repeater {
-        model: 2
+    Component {
+        id: still
+        Image {
+            source: reveal.artwork
+            fillMode: Image.PreserveAspectCrop
+        }
+    }
+
+    Component {
+        id: hinged
+        Doorway {
+            artwork: reveal.artwork
+            doorway: reveal.doorway
+            opening: reveal.opening
+            scale: 1 + 0.055 * (1 - reveal.opacity)
+        }
+    }
+
+    Component {
+        id: split
         Item {
-            id: door
-            required property int index
-            width: Math.ceil(reveal.width / 2)
-            height: reveal.height
-            x: index * width
-            clip: true
-            transform: Translate {
-                x: (door.index === 0 ? -1 : 1) * reveal.opening * door.width
-            }
-
-            Rectangle {
-                x: -door.x
-                width: reveal.width
-                height: reveal.height
-                color: reveal.palette.surface
-
-                Image {
-                    anchors.fill: parent
-                    source: "gothic-unlock-closed.jpg"
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    mipmap: true
+            Repeater {
+                model: 2
+                Item {
+                    id: half
+                    required property int index
+                    width: reveal.width / 2
+                    height: reveal.height
+                    x: index * width + (index === 0 ? -1 : 1) * reveal.opening * width
+                    clip: true
+                    Image {
+                        x: -half.index * half.width
+                        width: reveal.width
+                        height: reveal.height
+                        source: reveal.artwork
+                        fillMode: Image.PreserveAspectCrop
+                        mipmap: true
+                    }
                 }
             }
         }

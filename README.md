@@ -46,7 +46,7 @@ The shortcut definitions and the utility scripts needed by the desktop live in t
 
 **Super+A** opens ten workspace previews in a five-by-two grid. Hyprland captures whole workspace scenes, so the previews follow the actual desktop layout. Click a preview to switch workspaces, click a window to focus it, or drag a window between previews. Dropping it onto another window creates or joins a Hyprland tab group. Dragging a tab moves that tab on its own. Tabs created inside applications are handled by those applications.
 
-The greeter and lock screen use the same Gothic artwork as the closed gate. After authentication, the panels slide sideways and reveal the live desktop from the center. Reduced Motion uses a short fade. Run `./bin/vesper reveal-preview` inside Hyprland to preview the animation. The Vesper SDDM installer also disables the greeter’s on-screen keyboard.
+Each bundled wallpaper has its own generated lock artwork, clock typography, date treatment, and password field. The greeter, lock screen, and unlock animation share the selected profile’s [closed gate](shell/lockscreens). Imported wallpapers use the gate of the palette selected in the wallpaper picker. After authentication, Infernum’s arched doors, Sanguine’s cabinet, and Overgrowth’s floodgate swing inside their fixed frames over 540 ms. The live desktop appears through the opening, then the surround eases forward and fades over 150 ms. Vesper’s hands and Icarus’s marble relief part horizontally over the same total of 690 ms. Reduced Motion uses a short fade. Run `./bin/vesper reveal-preview` inside Hyprland to preview the animation. The Vesper SDDM installer also disables the greeter’s on-screen keyboard.
 
 Waybar reserves space while visible and returns it to tiled windows when it hides. The network icon shows active Ethernet or Wi-Fi and opens the themed network panel for scans, connections, and Wi-Fi controls. The panel uses NetworkManager with the Python GObject and libnm bindings. Scroll over the speaker or sun icon to adjust the corresponding level. Click the clock to open the calendar.
 
@@ -54,11 +54,11 @@ The autohiding bar uses GTK 3 Waybar and compiles its sliding reveal with `cc` a
 
 ## Login screen and file manager
 
-The selected palette styles Thunar and reloads open Kitty windows started through Vesper. To install SDDM support on another machine, run `sudo ./bin/install-sddm-theme` from this directory, optionally passing the initial profile name. The installer backs up the current SDDM configuration. Restart the machine when convenient to load the greeter. It reads the active palette when it starts.
+The selected palette styles Thunar and reloads open Kitty windows started through Vesper. To install SDDM support on another machine, run `sudo ./bin/install-sddm-theme` from this directory, optionally passing the initial profile name. The installer backs up the current SDDM configuration. Restart the machine when convenient to load the greeter. It reads the active profile when it starts. On an existing installation, rerun the SDDM installer once to copy updated greeter artwork into its system directory. Subsequent wallpaper switches select the matching gate automatically.
 
 ## Popup artwork and terminal
 
-The launcher, calendar, notification drawer and toasts, and power menu open in the center. The overview, calendar, Rofi menus, notifications, power menu, and settings pop-ups use the selected theme’s underlay artwork at 25% opacity. The lock screen uses the same artwork behind its password field. Waybar tooltips and desktop windows also use rounded edges.
+The launcher, calendar, notification drawer and toasts, and power menu open in the center. The overview, calendar, Rofi menus, notifications, power menu, and settings pop-ups use the selected theme’s underlay artwork at 25% opacity. Waybar tooltips and desktop windows also use rounded edges.
 
 Kitty displays a themed Fastfetch card when it starts a new interactive shell. Run `fastfetch` inside a themed terminal to show it again. Narrow terminals and redirected output still get the system details in text. The linked galleries show the prior layouts. The current popup art lives in each profile’s `assets/underlay.jpg`, the terminal portrait in `assets/fetch.png`, and the terminal modules and colors in `kitty/fastfetch.jsonc`.
 

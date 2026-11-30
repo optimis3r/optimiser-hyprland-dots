@@ -3,7 +3,7 @@ set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
 source "$root/desktop/profile"
 read_profile
-export VESPER_LOCK_IMAGE="$root/shell/gothic-unlock-closed.jpg"
+export VESPER_LOCK_IMAGE="$root/shell/lockscreens/$theme.jpg"
 if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
     "$root/bin/auth-reveal" lock "$$" &
 fi

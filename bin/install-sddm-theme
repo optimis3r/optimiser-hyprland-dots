@@ -13,11 +13,17 @@ if [[ $EUID != 0 || ! $user_id =~ ^[1-9][0-9]*$ ]]; then
 fi
 
 initial=${1:-vesper}
+if [[ $# == 0 && -f $state/theme && ! -L $state/theme ]]; then
+    read -r initial < "$state/theme" || initial=vesper
+fi
 profile_directory "$initial" >/dev/null
 # The greeter reads only copied assets in the system theme directory.
-install -d -m 755 -- "$target/fonts" "$state"
+install -d -m 755 -- "$target/fonts" "$target/lockscreens" "$state"
 install -m 644 -- "$root"/sddm/{Main.qml,metadata.desktop,theme.conf} \
-    "$root"/shell/{Palettes.js,gothic-unlock-closed.jpg} "$target/"
+    "$root/shell/Palettes.js" "$target/"
+for profile in "${themes[@]}"; do
+    install -m 644 -- "$root/shell/lockscreens/$profile.jpg" "$target/lockscreens/"
+done
 install -m 644 -- "$root"/assets/fonts/* "$target/fonts/"
 
 if [[ ! -e $state/theme ]]; then
