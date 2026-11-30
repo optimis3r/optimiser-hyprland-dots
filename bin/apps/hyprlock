@@ -4,7 +4,32 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
 source "$root/desktop/profile"
 read_profile
 export VESPER_LOCK_IMAGE="$root/shell/lockscreens/$theme.jpg"
+for option in "$@"; do
+    case $option in -h|--help|-V|--version) exec /usr/bin/hyprlock "$@" ;; esac
+done
 if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
-    "$root/bin/auth-reveal" lock "$$" &
+    unset VESPER_LOCK_READY
+    if [[ ${VESPER_LOCK_IMMEDIATE:-0} != 1 && -d ${XDG_RUNTIME_DIR:-} ]]; then
+        # Serialize manual shortcuts while the plate is still closing.
+        if { exec 8>"$XDG_RUNTIME_DIR/vesper-lock-$HYPRLAND_INSTANCE_SIGNATURE"; }; then
+            if flock -n -E 75 8; then
+                if stage=$(mktemp -d "$XDG_RUNTIME_DIR/vesper-lock.XXXXXXXX"); then
+                    export VESPER_LOCK_READY="$stage/closed"
+                fi
+            elif [[ $? == 75 ]]; then
+                exit 0
+            fi
+        fi
+    fi
+    "$root/bin/auth-reveal" lock "$$" 8>&- &
+    if [[ -n ${VESPER_LOCK_READY:-} ]]; then
+        # Start the locker even if the renderer crashes or an output disappears.
+        for ((i=0; i<64; i++)); do
+            [[ -e $VESPER_LOCK_READY ]] && break
+            sleep 0.02
+        done
+        rm -f -- "$VESPER_LOCK_READY" || true
+        rmdir -- "$stage" || true
+    fi
 fi
 exec /usr/bin/hyprlock --config "$variant/hyprlock.conf" --no-fade-in "$@"

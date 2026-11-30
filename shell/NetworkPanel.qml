@@ -97,7 +97,7 @@ ColumnLayout {
         font.pixelSize: 13
         palette.buttonText: panel.colors.ink
         background: Rectangle {
-            radius: 8
+            radius: Math.min(8, panel.colors.lockRadius)
             color: control.hovered || control.down
                 ? Qt.tint(panel.colors.panel, Qt.alpha(panel.colors.accent, 0.14))
                 : Qt.alpha(panel.colors.panel, 0.72)
@@ -115,6 +115,7 @@ ColumnLayout {
 
     component NetworkRow: Control {
         id: networkRow
+        property int signalStrength: -1
         property string glyph
         property string title
         property string subtitle
@@ -126,6 +127,8 @@ ColumnLayout {
             spacing: 12
             Text {
                 text: networkRow.glyph
+                opacity: networkRow.signalStrength < 0 ? 1 : 0.65 + 0.35 * networkRow.signalStrength / 100
+                Behavior on opacity { NumberAnimation { duration: 110 } }
                 color: panel.colors.accent
                 font.family: "JetBrainsMono Nerd Font"
                 font.pixelSize: 20
@@ -237,6 +240,7 @@ ColumnLayout {
                 required property int index
                 required property var record
                 width: accessPoints.width - (accessPoints.contentHeight > accessPoints.height ? 12 : 0)
+                signalStrength: record.strength ?? -1
                 glyph: record.icon
                 title: record.name
                 subtitle: {
@@ -298,7 +302,7 @@ ColumnLayout {
                 echoMode: TextInput.Password
                 inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
                 background: Rectangle {
-                    radius: 8
+                    radius: Math.min(8, panel.colors.lockRadius)
                     color: panel.colors.panel
                     border.color: password.activeFocus ? panel.colors.accent : panel.colors.edge
                 }

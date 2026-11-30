@@ -186,11 +186,15 @@ case "$1" in
         rofi -dmenu -no-custom -p "Shortcuts" >/dev/null || true
         ;;
     quick-settings)
-        selected=$(menu "Quick settings" Theme Wallpaper Motion "Toggle blur" "Toggle game mode" "Toggle layout" Power) || exit 0
+        selected=$(menu "Quick settings" Theme Wallpaper Motion "Interface sounds" "Toggle blur" "Toggle game mode" "Toggle layout" Power) || exit 0
         case "$selected" in
             Theme) exec "$runner" choose-theme ;;
             Wallpaper) exec "$runner" choose-wallpaper ;;
             Motion) exec "$runner" choose-motion ;;
+            "Interface sounds")
+                choice=$(menu "Interface sounds" Muted Enabled) || exit 0
+                save_setting sounds "${choice,,}"
+                ;;
             "Toggle blur") exec "$runner" blur ;;
             "Toggle game mode") exec "$runner" game ;;
             "Toggle layout") exec "$runner" layout ;;

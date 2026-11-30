@@ -80,13 +80,13 @@ case "${1:-}" in
         fi
         /usr/bin/jq -s 'reduce .[] as $config ({}; . * $config)' "${local_configs[@]}" > "$runtime/waybar.json"
         bar="$runtime/waybar.json"
+        if [[ ${VESPER_NESTED:-0} != 1 && $(cat "$config/motion" 2>/dev/null || true) == reduced ]]; then
+            export VESPER_REDUCED_MOTION=1
+        fi
         export VESPER_WALLPAPER=$(current_wallpaper)
         /usr/bin/qs --no-duplicate --path "$root/shell" --no-color 9>&- &
         dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_RUNTIME_DIR || true
         "$root/bin/sync-notifications" "$variant" 9>&- || true
-        if [[ $(cat "$config/motion" 2>/dev/null || true) == reduced ]]; then
-            export VESPER_REDUCED_MOTION=1
-        fi
         "$root/bin/waybar-autohide" "$runtime" "$bar" "$variant/waybar/style.css" 9>&- &
         wait
         ;;

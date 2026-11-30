@@ -12,6 +12,7 @@ import time
 EDGE = 10
 KEEP_VISIBLE = 62
 HIDE_DELAY = 0.28
+WORKSPACE_REVEAL_TIME = 1.0
 POLL_INTERVAL = 0.045
 
 
@@ -36,7 +37,7 @@ def distance_from_top(cursor, monitors):
     return float("inf")
 
 
-def poll(bar, ipc):
+def poll(bar, ipc, events):
     visible = False
     pinned = False
     suppress_edge = False
@@ -58,9 +59,19 @@ def poll(bar, ipc):
     monitors = []
     monitor_update = 0.0
     last_near = 0.0
+    workspace_reveal_until = 0.0
+    pending_events = b""
     ready = False
     while not stopping and bar.poll() is None:
         now = time.monotonic()
+        try:
+            chunk = events.recv(16384)
+        except BlockingIOError:
+            chunk = b""
+        if chunk:
+            lines, _, pending_events = (pending_events + chunk).rpartition(b"\n")
+            if any(line.startswith(b"workspacev2>>") for line in lines.splitlines()):
+                workspace_reveal_until = now + WORKSPACE_REVEAL_TIME
         try:
             if not ready:
                 status = Path(f"/proc/{bar.pid}/status").read_text()
@@ -78,14 +89,17 @@ def poll(bar, ipc):
             if ready:
                 if distance >= EDGE:
                     suppress_edge = False
+                if visible and distance < KEEP_VISIBLE:
+                    last_near = now
                 if manual:
                     pinned = not visible
                     suppress_edge = visible and distance < EDGE
+                    workspace_reveal_until = 0.0
                     desired = pinned
                     manual = False
+                elif now < workspace_reveal_until:
+                    desired = True
                 elif visible:
-                    if distance < KEEP_VISIBLE:
-                        last_near = now
                     desired = pinned or now - last_near < HIDE_DELAY
                 else:
                     desired = distance < EDGE and not suppress_edge
@@ -140,7 +154,11 @@ def main():
     bar = subprocess.Popen(["/usr/bin/waybar", "-c", str(override), "-s", str(style)], env=waybar_env(runtime))
     pid.write_text(f"{os.getpid()}\n")
     try:
-        poll(bar, ipc)
+        with socket.socket(socket.AF_UNIX) as events:
+            events.settimeout(0.25)
+            events.connect(str(ipc.with_name(".socket2.sock")))
+            events.setblocking(False)
+            poll(bar, ipc, events)
     finally:
         pid.unlink(missing_ok=True)
         if bar.poll() is None:

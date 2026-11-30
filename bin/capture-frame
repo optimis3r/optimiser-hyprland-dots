@@ -1,0 +1,25 @@
+#!/usr/bin/bash
+# Keep the shell still only while Grim reads the frame.
+set -euo pipefail
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+runtime="${XDG_RUNTIME_DIR:?}/vesper-${HYPRLAND_INSTANCE_SIGNATURE:?}"
+mkdir -p -- "$runtime"
+exec 8>"$runtime/frame.lock"
+flock 8
+if [[ -f $runtime/wallpaper-change ]]; then
+    python - "$runtime/wallpaper-change" <<'PY'
+from pathlib import Path
+import sys, time
+marker = Path(sys.argv[1])
+duration = 0.25 if marker.read_text().strip() == "0.22" else 0.75
+age = time.time() - marker.stat().st_mtime
+time.sleep(max(0, min(duration, duration - age)))
+PY
+fi
+timeout 0.3 /usr/bin/qs ipc --path "$root/shell/Unlock.qml" call reveal finishForCapture >/dev/null 2>&1 || true
+capture=(/usr/bin/qs ipc --path "$root/shell" call desktop capture)
+if timeout 0.4 "${capture[@]}" true >/dev/null 2>&1; then
+    trap 'timeout 0.4 "${capture[@]}" false >/dev/null 2>&1 || true' EXIT
+    sleep 0.04
+fi
+/usr/bin/grim "$@"

@@ -13,16 +13,56 @@ ShellRoot {
     readonly property var doorway: Doorways.forTheme(theme)
     readonly property int revealDuration: reduced ? 200 : 690
     readonly property int frameFade: doorway && !reduced ? 150 : 0
-    property bool covered: mode !== "lock"
-    property bool releasing: false
+    property string lockPid: Quickshell.env("VESPER_LOCK_PID") || ""
+    property string readyFile: Quickshell.env("VESPER_LOCK_READY") || ""
+    property string phase: mode === "lock" && !readyFile ? "waiting"
+                           : mode === "lock" || mode === "preview" ? "closing" : "closed"
+    property var pendingScreens: []
+
+    function beginClose() {
+        pendingScreens = Quickshell.screens.map(screen => screen.name);
+        phase = "closing";
+    }
+    Component.onCompleted: if (phase === "closing") beginClose()
+
+    function screenClosed(name) {
+        if (phase !== "closing") return;
+        pendingScreens = pendingScreens.filter(screen => screen !== name && Quickshell.screens.some(s => s.name === screen));
+        if (pendingScreens.length) return;
+        phase = "closed";
+        if (readyFile) acknowledge.running = true;
+        if (mode === "preview" && !lockPid) previewPause.start();
+    }
+
+    IpcHandler {
+        target: "reveal"
+        function finishForCapture(): void {
+            if (transition.phase === "opening" || (transition.mode === "preview" && !transition.lockPid))
+                Qt.quit();
+        }
+        function relock(pid: string, ready: string, profile: string): bool {
+            if (transition.phase !== "opening" || profile !== transition.theme || !ready)
+                return false;
+            teardown.stop();
+            transition.readyFile = ready;
+            transition.lockPid = pid;
+            transition.beginClose();
+            return true;
+        }
+    }
+
+    Process {
+        id: acknowledge
+        command: ["/usr/bin/touch", "--", transition.readyFile]
+    }
 
     function release() {
-        releasing = true;
-        teardown.start();
+        phase = "opening";
+        teardown.restart();
     }
 
     Timer {
-        running: transition.mode === "preview"
+        id: previewPause
         interval: 330
         onTriggered: transition.release()
     }
@@ -40,18 +80,18 @@ ShellRoot {
     }
 
     Process {
-        running: transition.mode === "lock"
-        command: [Quickshell.env("VESPER_ROOT") + "/bin/auth-reveal", "track", Quickshell.env("VESPER_LOCK_PID")]
+        running: !!transition.lockPid && transition.phase !== "opening"
+        command: [Quickshell.env("VESPER_ROOT") + "/bin/auth-reveal", "track", transition.lockPid]
         stdout: SplitParser {
             onRead: line => {
                 if (line === "locked")
-                    transition.covered = true;
+                    transition.phase = "secured";
                 else if (line === "unlocked")
                     transition.release();
             }
         }
         onExited: (code, status) => {
-            if (code !== 0 || status !== 0)
+            if ((code !== 0 || status !== 0) && transition.phase !== "opening")
                 Qt.quit();
         }
     }
@@ -59,16 +99,19 @@ ShellRoot {
     Variants {
         model: Quickshell.screens
         PanelWindow {
+            id: output
             required property var modelData
-            visible: transition.covered
+            visible: transition.phase !== "waiting"
             screen: modelData
             color: "transparent"
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "vesper-auth-reveal"
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-            mask: Region {}
+            readonly property bool closingLock: !!transition.lockPid && !!transition.readyFile
+                                                && ["closing", "closed"].includes(transition.phase)
+            WlrLayershell.keyboardFocus: closingLock ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            mask: Region { width: output.closingLock ? output.width : 0; height: output.closingLock ? output.height : 0 }
 
             GothicReveal {
                 id: gate
@@ -78,17 +121,21 @@ ShellRoot {
                 frameFade: transition.frameFade
                 duration: transition.revealDuration - transition.frameFade
                 reducedMotion: transition.reduced
-                Component.onCompleted: if (transition.covered) cover()
+                function syncPhase(initial) {
+                    switch (transition.phase) {
+                    case "closing":
+                        if (initial) seek(total);
+                        playTo(0);
+                        break;
+                    case "opening": playTo(total); break;
+                    default: seek(0);
+                    }
+                }
+                Component.onCompleted: syncPhase(true)
+                onClosed: transition.screenClosed(output.modelData.name)
                 Connections {
                     target: transition
-                    function onCoveredChanged() {
-                        if (transition.covered)
-                            gate.cover();
-                    }
-                    function onReleasingChanged() {
-                        if (transition.releasing)
-                            gate.open();
-                    }
+                    function onPhaseChanged() { gate.syncPhase(false); }
                 }
             }
         }

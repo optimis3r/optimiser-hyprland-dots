@@ -1,89 +1,21 @@
-#!/usr/bin/env bash
-# This script is used to play system sounds.
-# Script is used by Volume.Sh and ScreenShots.sh 
-
-theme="freedesktop" # Set the theme for the system sounds.
-mute=false          # Set to true to mute the system sounds.
-
-# Mute individual sounds here.
-muteScreenshots=false
-muteVolume=false
-
-# Exit if the system sounds are muted.
-if [[ "$mute" = true ]]; then
-    exit 0
+#!/usr/bin/bash
+set -eu
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
+source "$root/desktop/profile"
+[[ -r $config/sounds && $(<"$config/sounds") == enabled ]] || exit 0
+case ${1:-} in --volume|--screenshot|--error) ;; *) exit 2 ;; esac
+read_profile
+# Suppress auto-repeat until volume keys have been quiet for 350 ms.
+if [[ $1 == --volume ]]; then
+    state="${XDG_RUNTIME_DIR:?}/vesper-volume-cue"
+    exec 8>"$state.lock"
+    flock -n 8 || exit 0
+    read -r uptime _ < /proc/uptime
+    ticks=${uptime/./}
+    previous=0
+    if [[ -r $state ]]; then read -r previous < "$state" || previous=0; fi
+    printf '%s\n' "$ticks" > "$state"
+    (( 10#$ticks - 10#$previous >= 35 )) || exit 0
+    exec 8>&-
 fi
-
-# Choose the sound to play.
-if [[ "$1" == "--screenshot" ]]; then
-    if [[ "$muteScreenshots" = true ]]; then
-        exit 0
-    fi
-    soundoption="screen-capture.*"
-elif [[ "$1" == "--volume" ]]; then
-    if [[ "$muteVolume" = true ]]; then
-        exit 0
-    fi
-    soundoption="audio-volume-change.*"
-elif [[ "$1" == "--error" ]]; then
-    if [[ "$muteScreenshots" = true ]]; then
-        exit 0
-    fi
-    soundoption="dialog-error.*"
-else
-    echo -e "Available sounds: --screenshot, --volume, --error"
-    exit 0
-fi
-
-# Set the directory defaults for system sounds.
-if [ -d "/run/current-system/sw/share/sounds" ]; then
-    systemDIR="/run/current-system/sw/share/sounds" # NixOS
-else
-    systemDIR="/usr/share/sounds"
-fi
-userDIR="$HOME/.local/share/sounds"
-defaultTheme="freedesktop"
-
-# Prefer the user's theme, but use the system's if it doesn't exist.
-sDIR="$systemDIR/$defaultTheme"
-if [ -d "$userDIR/$theme" ]; then
-    sDIR="$userDIR/$theme"
-elif [ -d "$systemDIR/$theme" ]; then
-    sDIR="$systemDIR/$theme"
-fi
-
-# Get the theme that it inherits.
-iTheme=$(cat "$sDIR/index.theme" | grep -i "inherits" | cut -d "=" -f 2)
-iDIR="$sDIR/../$iTheme"
-
-# Find the sound file and play it.
-sound_file=$(find -L $sDIR/stereo -name "$soundoption" -print -quit)
-if ! test -f "$sound_file"; then
-    sound_file=$(find -L $iDIR/stereo -name "$soundoption" -print -quit)
-    if ! test -f "$sound_file"; then
-        sound_file=$(find -L $userDIR/$defaultTheme/stereo -name "$soundoption" -print -quit)
-        if ! test -f "$sound_file"; then
-            sound_file=$(find -L $systemDIR/$defaultTheme/stereo -name "$soundoption" -print -quit)
-            if ! test -f "$sound_file"; then
-                echo "Error: Sound file not found."
-                exit 1
-            fi
-        fi
-    fi
-fi
-
-# Play the sound: prefer PipeWire, then PulseAudio, then ALSA
-if command -v pw-play >/dev/null 2>&1; then
-    pw-play "$sound_file" && exit 0
-fi
-
-if command -v paplay >/dev/null 2>&1; then
-    paplay "$sound_file" && exit 0
-fi
-
-if command -v aplay >/dev/null 2>&1; then
-    aplay "$sound_file" && exit 0
-fi
-
-echo "Error: No suitable audio player (pw-play/paplay/aplay) found."
-exit 1
+exec pw-play "$variant/assets/cue.wav"

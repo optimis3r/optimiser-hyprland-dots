@@ -39,12 +39,15 @@ prompt { font: "Cinzel 26"; text-color: @accent; }
 entry { placeholder: "Search"; placeholder-color: @muted; vertical-align: 0.5; }
 listview { columns: 1; lines: 7; fixed-height: false; scrollbar: false; spacing: 4px; }
 element {
+  border: 0 0 0 2px;
+  border-color: transparent;
   padding: 9px 11px;
   children: [ element-text ];
   background-color: rgba(18, 19, 21, 0.25);
   border-radius: 7px;
 }
 element selected.normal, element selected.active, element selected.urgent {
+  border-color: @accent;
   background-color: rgba(48, 50, 58, 0.52);
   text-color: @ink;
 }

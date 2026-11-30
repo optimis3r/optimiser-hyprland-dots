@@ -9,40 +9,40 @@ Item {
     required property int duration
     required property int frameFade
     property bool reducedMotion: false
-    property real opening: 0
+    // A single playhead makes a relock retrace the exact frame already on screen.
+    property real elapsed: 0
+    readonly property int total: duration + frameFade
+    readonly property int hold: reducedMotion ? 0 : doorway ? 28 : 62
+    readonly property real travel: Math.max(0, Math.min(1, (elapsed - hold) / (duration - hold)))
+    readonly property real opening: reducedMotion ? 0 : travel < 0.5
+        ? 4 * travel * travel * travel : 1 - Math.pow(-2 * travel + 2, 3) / 2
+    readonly property real latchLight: doorway?.latch && hold ? 0.8 * Math.min(1, elapsed / hold) : 0
 
-    opacity: 0
+    opacity: reducedMotion ? Math.pow(1 - travel, 3)
+        : frameFade ? (1 + Math.cos(Math.PI * Math.max(0, elapsed - duration) / frameFade)) / 2
+        : elapsed < total ? 1 : 0
     visible: opacity > 0
     clip: true
+    signal closed()
 
-    function cover() {
-        opening = 0;
-        opacity = 1;
+    function seek(value) {
+        playback.stop();
+        elapsed = value;
     }
 
-    function open() {
-        if (release.running)
-            return;
-        cover();
-        release.start();
+    function playTo(value) {
+        playback.stop();
+        playback.to = value;
+        playback.duration = Math.round(Math.abs(value - elapsed));
+        playback.start();
     }
 
-    SequentialAnimation {
-        id: release
-        NumberAnimation {
-            target: reveal
-            property: reveal.reducedMotion ? "opacity" : "opening"
-            to: reveal.reducedMotion ? 0 : 1
-            duration: reveal.duration
-            easing.type: Easing.OutCubic
-        }
-        NumberAnimation {
-            target: reveal
-            property: "opacity"
-            to: 0
-            duration: reveal.frameFade
-            easing.type: Easing.InOutSine
-        }
+    NumberAnimation {
+        id: playback
+        target: reveal
+        property: "elapsed"
+        easing.type: Easing.Linear
+        onFinished: if (to === 0) reveal.closed()
     }
 
     Loader {
@@ -63,8 +63,8 @@ Item {
         Doorway {
             artwork: reveal.artwork
             doorway: reveal.doorway
+            latchLight: reveal.latchLight
             opening: reveal.opening
-            scale: 1 + 0.055 * (1 - reveal.opacity)
         }
     }
 

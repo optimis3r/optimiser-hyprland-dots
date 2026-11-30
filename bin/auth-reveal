@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import socket
+import subprocess
 import sys
 import time
 
@@ -46,7 +47,7 @@ def track(pid):
 def wait_for_wallpaper():
     runtime = Path(os.environ["XDG_RUNTIME_DIR"])
     ready = runtime / f'vesper-{os.environ["HYPRLAND_INSTANCE_SIGNATURE"]}' / "wallpaper-ready"
-    deadline = time.monotonic() + 0.22
+    deadline = time.monotonic() + 2.0
     while not ready.exists() and time.monotonic() < deadline:
         time.sleep(0.02)
 
@@ -66,7 +67,17 @@ def launch(mode, pid):
         VESPER_REDUCED_MOTION=motion,
         VESPER_LOCK_PID=pid,
     )
-    os.execv("/usr/bin/qs", ["qs", "--no-duplicate", "--path", str(root / "shell/Unlock.qml"), "--no-color"])
+    ready = os.environ.get("VESPER_LOCK_READY", "")
+    if mode == "lock" and ready:
+        try:
+            reply = subprocess.run(["/usr/bin/qs", "ipc", "--path", str(root / "shell/Unlock.qml"),
+                                    "call", "reveal", "relock", pid, ready, os.environ["VESPER_THEME"]],
+                                   capture_output=True, timeout=0.2)
+            if reply.returncode == 0 and reply.stdout.strip() == b"true":
+                return
+        except subprocess.TimeoutExpired:
+            pass
+    os.execv("/usr/bin/qs", ["qs", *([] if mode == "lock" else ["--no-duplicate"]), "--path", str(root / "shell/Unlock.qml"), "--no-color"])
 
 
 if __name__ == "__main__":

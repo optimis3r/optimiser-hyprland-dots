@@ -12,7 +12,72 @@ ShellRoot {
     id: shell
 
     readonly property var palette: Palettes.forTheme(Quickshell.env("VESPER_THEME"))
+    readonly property string theme: Quickshell.env("VESPER_THEME") || "vesper"
+    readonly property bool reduced: Quickshell.env("VESPER_REDUCED_MOTION") === "1"
+    readonly property bool pixel: theme === "overgrowth"
+    readonly property url material: localImage(Quickshell.env("VESPER_THEME_DIR") + "/assets/material.png")
     property string page: ""
+    property string displayedPage: ""
+    property real panelProgress: 0
+    property bool capturing: false
+    signal finishEffects()
+    property rect captureRect: Qt.rect(0, 0, 0, 0)
+    Timer {
+        id: captureLease
+        interval: 10000
+        onTriggered: shell.capturing = false
+    }
+    Timer {
+        id: confirmation
+        interval: 135
+    }
+    Variants {
+        model: Quickshell.screens
+        PanelWindow {
+            id: flash
+            required property var modelData
+            screen: modelData
+            readonly property rect box: shell.captureRect
+            visible: confirmation.running && !shell.capturing && box.x < modelData.x + modelData.width
+                     && box.y < modelData.y + modelData.height && box.x + box.width > modelData.x
+                     && box.y + box.height > modelData.y
+            color: "transparent"
+            anchors { top: true; left: true; bottom: true; right: true }
+            mask: Region {}
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.namespace: "vesper-material"
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            Rectangle {
+                x: flash.box.x - flash.modelData.x
+                y: flash.box.y - flash.modelData.y
+                width: flash.box.width
+                height: flash.box.height
+                color: "transparent"
+                border.width: 2
+                border.color: shell.palette.accent
+                opacity: 0.65
+            }
+        }
+    }
+    Behavior on panelProgress {
+        enabled: !shell.capturing
+        NumberAnimation { duration: shell.reduced ? 90 : 155; easing.type: Easing.OutCubic }
+    }
+
+    Variants {
+        model: Quickshell.screens
+        WorkspaceEdge {
+            id: edge
+            theme: shell.theme
+            material: shell.material
+            reduced: shell.reduced || shell.capturing
+            Connections {
+                target: shell
+                function onFinishEffects() { edge.finish(); }
+            }
+        }
+    }
     property var windows: []
     property var workspaces: []
     property var monitors: []
@@ -30,8 +95,15 @@ ShellRoot {
     function localImage(path) {
         return path ? "file://" + path.split("/").map(encodeURIComponent).join("/") : "";
     }
-    onPageChanged: if (page !== "overview")
-        frames = ({})
+    onPanelProgressChanged: if (!page && panelProgress === 0) frames = ({})
+    onPageChanged: {
+        if (page) {
+            displayedPage = page;
+            if (page !== "overview")
+                frames = ({});
+        }
+        panelProgress = page ? 1 : 0;
+    }
     property string focusedWorkspace: ""
 
     NetworkService {
@@ -46,7 +118,7 @@ ShellRoot {
         }
         const monitor = Hyprland.focusedMonitor?.name;
         screen = Quickshell.screens.find(screen => screen.name === monitor) ?? Quickshell.screens[0];
-        focusedWorkspace = Hyprland.focusedWorkspace?.lastIpcObject?.address ?? Hyprland.focusedWorkspace?.name ?? "";
+        focusedWorkspace = Hyprland.focusedWorkspace?.name ?? "";
         message = "";
         page = pageName;
         if (pageName === "overview")
@@ -109,6 +181,17 @@ ShellRoot {
 
     IpcHandler {
         target: "desktop"
+        function captured(x: int, y: int, width: int, height: int): void {
+            shell.captureRect = Qt.rect(x, y, width, height);
+            confirmation.restart();
+        }
+        function capture(active: bool): void {
+            captureLease.running = active;
+            confirmation.stop();
+            shell.capturing = active;
+            if (active)
+                shell.finishEffects();
+        }
         function toggle(): void {
             shell.open("overview");
         }
@@ -233,58 +316,94 @@ ShellRoot {
         }
     }
 
-    LazyLoader {
-        active: shell.page !== ""
-        PanelWindow {
-            id: popup
-            screen: shell.screen
-            color: "transparent"
-            readonly property var pageSize: ({
-                overview: [shell.overviewWidth, shell.overviewHeight],
-                power: [530, 294],
-                network: [470, 540],
-                calendar: [420, 440]
-            })[shell.page] ?? [420, 440]
-            implicitWidth: Math.min(pageSize[0], (screen?.width ?? 1100) - 32)
-            implicitHeight: Math.min(pageSize[1], (screen?.height ?? 680) - 32)
-            exclusionMode: ExclusionMode.Ignore
-            WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.namespace: shell.page === "overview" ? "vesper-overview" : "vesper-popup"
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+    Variants {
+        model: ["overview", "calendar", "network", "power"]
+        LazyLoader {
+            id: pageLoader
+            required property string modelData
+            active: shell.displayedPage === modelData && (!!shell.page || shell.panelProgress > 0)
+            PanelWindow {
+                id: popup
+                screen: shell.screen
+                color: "transparent"
+                readonly property var pageSize: ({
+                    overview: [shell.overviewWidth, shell.overviewHeight],
+                    power: [530, 294],
+                    network: [470, 540],
+                    calendar: [420, 440]
+                })[pageLoader.modelData] ?? [420, 440]
+                implicitWidth: Math.min(pageSize[0], (screen?.width ?? 1100) - 32)
+                implicitHeight: Math.min(pageSize[1], (screen?.height ?? 680) - 32)
+                readonly property bool barPanel: ["network", "calendar"].includes(pageLoader.modelData)
+                anchors.top: barPanel
+                anchors.right: barPanel && !(pageLoader.modelData === "calendar" && shell.theme === "sanguine")
+                margins.top: barPanel ? 52 : 0
+                margins.right: barPanel ? 12 : 0
+                exclusionMode: ExclusionMode.Ignore
+                WlrLayershell.layer: WlrLayer.Overlay
+                WlrLayershell.namespace: pageLoader.modelData === "overview" ? "vesper-overview" : "vesper-popup"
+                WlrLayershell.keyboardFocus: shell.page ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-            HyprlandFocusGrab {
-                id: grab
-                windows: [popup]
-                active: popup.visible
-                onCleared: if (shell.page !== "")
-                    shell.page = ""
-            }
-
-            ClippingRectangle {
-                anchors.fill: parent
-                color: art.status === Image.Ready ? "transparent" : Qt.alpha(shell.palette.surface, 0.25)
-                border.color: Qt.alpha(shell.palette.accent, 0.34)
-                border.width: 1
-                contentUnderBorder: true
-                radius: 16
-                focus: true
-                Keys.onEscapePressed: shell.page = ""
-
-                Image {
-                    id: art
-                    anchors.fill: parent
-                    source: shell.underlay
-                    fillMode: Image.PreserveAspectCrop
-                    opacity: 0.25
+                HyprlandFocusGrab {
+                    id: grab
+                    windows: [popup]
+                    active: popup.visible
+                    onCleared: if (shell.page === pageLoader.modelData)
+                        shell.page = ""
                 }
-                TapHandler {
-                    acceptedButtons: Qt.RightButton
-                    onTapped: shell.page = ""
-                }
-                Loader {
+
+                ClippingRectangle {
                     anchors.fill: parent
-                    anchors.margins: 20
-                    sourceComponent: ({overview, power, network, calendar})[shell.page] ?? null
+                    id: surface
+                    readonly property bool hatch: pageLoader.modelData === "power" && (shell.pixel || shell.theme === "infernum")
+                    enabled: !!shell.page
+                    opacity: shell.capturing ? (shell.page ? 1 : 0) : shell.panelProgress
+                    transform: Translate {
+                        y: shell.reduced || shell.capturing || surface.hatch ? 0 : Math.round((popup.barPanel ? -8 : 10) * (1 - shell.panelProgress))
+                    }
+                    color: Qt.alpha(shell.palette.surface, 0.96)
+                    border.color: Qt.alpha(shell.palette.accent, 0.34)
+                    border.width: 1
+                    contentUnderBorder: true
+                    radius: shell.palette.lockRadius
+                    focus: true
+                    Keys.onEscapePressed: shell.page = ""
+
+                    Image {
+                        id: art
+                        anchors.fill: parent
+                        source: shell.underlay
+                        fillMode: Image.PreserveAspectCrop
+                        opacity: 0.25
+                    }
+                    Image {
+                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                        height: Math.min(40, parent.height / 8)
+                        source: shell.material
+                        fillMode: Image.PreserveAspectCrop
+                        smooth: !shell.pixel
+                        opacity: 0.5
+                    }
+                    TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        onTapped: shell.page = ""
+                    }
+                    Loader {
+                        anchors.fill: parent
+                        anchors.margins: 20
+                        sourceComponent: ({overview, power, network, calendar})[pageLoader.modelData] ?? null
+                    }
+                    Rectangle {
+                        visible: surface.hatch && !shell.reduced && !shell.capturing && shell.panelProgress < 1
+                        width: parent.width
+                        height: Math.round(parent.height * (1 - shell.panelProgress) / (shell.pixel ? 4 : 1)) * (shell.pixel ? 4 : 1)
+                        color: shell.palette.surface
+                        Rectangle {
+                            anchors.bottom: parent.bottom
+                            width: parent.width; height: 2
+                            color: shell.palette.edge
+                        }
+                    }
                 }
             }
         }
@@ -297,8 +416,9 @@ ShellRoot {
         palette.highlight: shell.palette.accent
         font.pixelSize: 13
         background: Rectangle {
-            radius: 7
+            radius: Math.min(7, shell.palette.lockRadius)
             color: (button.down || button.hovered) ? Qt.tint(shell.palette.panel, Qt.alpha(shell.palette.accent, 0.14)) : shell.palette.panel
+            Behavior on color { ColorAnimation { duration: 100 } }
             border.color: button.activeFocus ? shell.palette.accent : shell.palette.edge
         }
     }
@@ -394,6 +514,7 @@ ShellRoot {
                 columnSpacing: shell.workspaceGap
 
                 Repeater {
+                    id: tiles
                     model: 10
                     delegate: ClippingRectangle {
                         id: tile
@@ -403,14 +524,20 @@ ShellRoot {
                         readonly property var monitor: shell.monitorBox(number)
                         width: shell.workspaceWidth
                         height: shell.workspaceHeight
-                        radius: 10
+                        radius: Math.min(10, shell.palette.lockRadius)
                         color: shell.palette.surface
                         border.width: current ? 2 : 1
                         border.color: current || dropZone.containsDrag || select.containsMouse || activeFocus ? shell.palette.accent : Qt.alpha(shell.palette.accent, 0.35)
+                        Behavior on border.color { ColorAnimation { duration: shell.pixel ? 0 : 100 } }
                         activeFocusOnTab: true
                         Accessible.role: Accessible.Button
                         Accessible.name: "Workspace " + number
                         Accessible.description: current ? "Current workspace" : ""
+                        Keys.onLeftPressed: if (tile.index % 5) tiles.itemAt(tile.index - 1).forceActiveFocus()
+                        Keys.onRightPressed: if (tile.index % 5 < 4) tiles.itemAt(tile.index + 1).forceActiveFocus()
+                        Keys.onUpPressed: if (tile.index >= 5) tiles.itemAt(tile.index - 5).forceActiveFocus()
+                        Keys.onDownPressed: if (tile.index < 5) tiles.itemAt(tile.index + 5).forceActiveFocus()
+                        Component.onCompleted: if (current) forceActiveFocus()
                         Keys.onReturnPressed: shell.switchWorkspace(number)
                         Keys.onSpacePressed: shell.switchWorkspace(number)
 
@@ -430,6 +557,22 @@ ShellRoot {
                             asynchronous: true
                             cache: false
                             retainWhileLoading: true
+                        }
+
+                        Rectangle {
+                            anchors { left: parent.left; bottom: parent.bottom; margins: 4 }
+                            width: workspaceLabel.implicitWidth + 10
+                            height: workspaceLabel.implicitHeight + 2
+                            color: Qt.alpha(shell.palette.surface, 0.9)
+                            z: 1
+                            Text {
+                                id: workspaceLabel
+                                anchors.centerIn: parent
+                                text: tile.number
+                                color: tile.current ? shell.palette.accent : shell.palette.ink
+                                font.family: shell.palette.font
+                                font.pixelSize: 12
+                            }
                         }
 
                         DropArea {
@@ -530,7 +673,7 @@ ShellRoot {
                     y: Math.min(carry.height - height, Math.max(0, carry.pointer.y + 12))
                     width: 204
                     height: 35
-                    radius: 7
+                    radius: Math.min(7, shell.palette.lockRadius)
                     color: shell.palette.panel
                     border.color: shell.palette.accent
 
@@ -634,7 +777,7 @@ ShellRoot {
                     Layout.preferredHeight: 1
                     onClicked: options.run(modelData.id)
                     background: Rectangle {
-                        radius: 10
+                        radius: Math.min(10, shell.palette.lockRadius)
                         color: Qt.alpha(control.hovered || control.activeFocus ? shell.palette.panel : shell.palette.surface, control.hovered || control.activeFocus ? 0.55 : 0.25)
                         border.color: Qt.alpha(shell.palette.accent, control.activeFocus ? 0.8 : 0.28)
                     }
@@ -673,6 +816,19 @@ ShellRoot {
             id: dateView
             readonly property date today: new Date()
             property date month: new Date(today.getFullYear(), today.getMonth(), 1)
+            property int direction: 1
+            property real progress: 1
+            function navigate(step) {
+                direction = step;
+                month = new Date(month.getFullYear(), month.getMonth() + step, 1);
+                turn.restart();
+            }
+            NumberAnimation {
+                id: turn
+                target: dateView; property: "progress"; from: 0; to: 1
+                duration: shell.reduced ? 90 : 145
+                easing.type: Easing.OutCubic
+            }
             spacing: 13
             Keys.onEscapePressed: shell.page = ""
 
@@ -687,7 +843,7 @@ ShellRoot {
                 TextButton {
                     text: "‹"
                     Accessible.name: "Previous month"
-                    onClicked: dateView.month = new Date(dateView.month.getFullYear(), dateView.month.getMonth() - 1, 1)
+                    onClicked: dateView.navigate(-1)
                 }
                 Text {
                     Layout.fillWidth: true
@@ -699,7 +855,7 @@ ShellRoot {
                 TextButton {
                     text: "›"
                     Accessible.name: "Next month"
-                    onClicked: dateView.month = new Date(dateView.month.getFullYear(), dateView.month.getMonth() + 1, 1)
+                    onClicked: dateView.navigate(1)
                 }
             }
             DayOfWeekRow {
@@ -715,6 +871,12 @@ ShellRoot {
             }
             MonthGrid {
                 id: monthGrid
+                opacity: shell.capturing ? 1 : 0.55 + 0.45 * dateView.progress
+                transform: Translate {
+                    x: shell.reduced || shell.capturing || shell.theme === "icarus" ? 0
+                        : dateView.direction * (shell.pixel ? 2 * Math.round(2 * (1 - dateView.progress))
+                                                            : 8 * (1 - dateView.progress))
+                }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 month: dateView.month.getMonth()
@@ -722,7 +884,7 @@ ShellRoot {
                 locale: Qt.locale()
                 delegate: Rectangle {
                     required property var model
-                    radius: 7
+                    radius: Math.min(7, shell.palette.lockRadius)
                     color: model.today ? shell.palette.accent : "transparent"
                     Text {
                         anchors.centerIn: parent

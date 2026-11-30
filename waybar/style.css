@@ -57,7 +57,7 @@ window#waybar {
 #workspaces button.urgent { color: @accent; }
 #workspaces button:hover, #custom-exit:hover, #custom-launcher:hover, #custom-notifications:hover, #custom-power:hover, #custom-terminal:hover { background-color: @focus; color: @ink; }
 #workspaces button, #custom-exit, #custom-launcher, #custom-notifications, #custom-power, #custom-terminal {
-  transition: color 130ms cubic-bezier(0.21, 0.83, 0.27, 1),
+  transition: border-color 130ms ease, color 130ms cubic-bezier(0.21, 0.83, 0.27, 1),
               background-color 130ms cubic-bezier(0.21, 0.83, 0.27, 1);
 }
 tooltip { background: @surface; color: @ink; border: 1px solid @edge; }
@@ -75,3 +75,5 @@ tooltip, menu {
   background-size: cover;
   background-position: center;
 }
+
+window#waybar { border-bottom: 1px solid alpha(@accent, 0.40); }

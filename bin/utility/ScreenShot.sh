@@ -38,13 +38,13 @@ case "$mode" in
         window=$(/usr/bin/hyprctl activewindow -j)
         geometry=$(jq -er 'select(.size[0] > 0 and .size[1] > 0) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"' <<< "$window") ||
             fail "There is no active window."
-        /usr/bin/grim -g "$geometry" "$shot" || fail "Could not capture the active window."
+        "$script_dir/../capture-frame" -g "$geometry" "$shot" || fail "Could not capture the active window."
         if [[ $mode == --active ]]; then
             window_class=$(jq -r '.class | gsub("[^a-zA-Z0-9._-]"; "_")' <<< "$window")
         fi
         ;;
     *)
-        /usr/bin/grim "$shot" || fail "Could not capture the desktop."
+        "$script_dir/../capture-frame" "$shot" || fail "Could not capture the desktop."
         ;;
 esac
 
@@ -52,12 +52,12 @@ if [[ $mode == --copy-area || $mode == --swappy ]]; then
     /usr/bin/wl-copy --type image/png < "$shot" || fail "Could not copy the screenshot."
 fi
 
+"$script_dir/Sounds.sh" --screenshot || true
 if [[ $mode == --copy-area ]]; then
-    notify-send -a Sanguine "Capture copied" "The selected region is on the clipboard."
+    notify-send -a Screenshot "Capture copied" "The selected region is on the clipboard."
     exit 0
 fi
 
-"$script_dir/Sounds.sh" --screenshot || true
 if [[ $mode == --swappy ]]; then
     action=$(timeout 10 notify-send -a Screenshot -t 10000 -i camera-photo-symbolic \
         -A edit="Open in Swappy" "Screenshot copied") || true

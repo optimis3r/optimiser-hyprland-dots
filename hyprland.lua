@@ -62,6 +62,7 @@ hl.config({
         },
     },
     dwindle = { preserve_split = true },
+    binds = { workspace_back_and_forth = 1 },
     gestures = { workspace_swipe_distance = 320 },
     input = {
         follow_mouse = 1,
@@ -85,7 +86,7 @@ end
 local transition_extension_ms = 250
 local window_in_ms = (style.open_ms or 225) + transition_extension_ms
 local window_out_ms = (style.close_ms or 160) + transition_extension_ms
-local workspace_ms = (style.workspace_ms or 240) + transition_extension_ms
+local workspace_ms = style.workspace_ms or 190
 
 motion("global", 180, "arrive")
 motion("border", 145, "arrive")
@@ -98,10 +99,10 @@ motion("fadeLayersOut", 125, "leave")
 motion("layersIn", 245, "arrive", reduced and "fade" or "slide")
 motion("layersOut", 160, "leave", reduced and "fade" or "slide")
 for _, leaf in ipairs({ "workspaces", "workspacesIn", "workspacesOut" }) do
-    motion(leaf, reduced and 135 or workspace_ms, "travel", reduced and "fade" or (style.workspace or "slidefade 18%"))
+    motion(leaf, reduced and 135 or workspace_ms, "travel", "fade")
 end
 for _, leaf in ipairs({ "specialWorkspace", "specialWorkspaceIn", "specialWorkspaceOut" }) do
-    motion(leaf, reduced and 135 or workspace_ms, "travel", reduced and "fade" or "slidefadevert 12%")
+    motion(leaf, reduced and 135 or workspace_ms, "travel", "fade")
 end
 if reduced then
     for _, leaf in ipairs({ "windows", "windowsIn", "windowsOut", "windowsMove" }) do
@@ -117,13 +118,14 @@ hl.layer_rule({ name = "vesper-wallpaper", match = { namespace = "awww-daemonves
 hl.layer_rule({ name = "vesper-screenshot", match = { namespace = "(vesper-screenshot|selection)" }, no_anim = true })
 hl.layer_rule({ name = "vesper-auth-reveal", match = { namespace = "vesper-auth-reveal" }, no_anim = true })
 hl.layer_rule({ name = "vesper-launcher", match = { namespace = "rofi" },
-    animation = reduced and "fade" or "popin 96%", blur = true, ignore_alpha = 0.12 })
+    animation = reduced and "fade" or (style.launcher or "popin 99%"), blur = true, ignore_alpha = 0.12 })
 hl.layer_rule({ name = "vesper-notifications", match = { namespace = "swaync-control-center" },
-    animation = reduced and "fade" or "popin 96%", blur = true, ignore_alpha = 0.12 })
+    animation = reduced and "fade" or "slide right", blur = true, ignore_alpha = 0.12 })
 hl.layer_rule({ name = "vesper-bar", match = { namespace = "vesper-waybar" },
     animation = reduced and "fade" or "slide top", blur = false, blur_popups = true })
 hl.layer_rule({ name = "vesper-popup", match = { namespace = "(vesper-popup|vesper-overview)" },
-    animation = reduced and "fade" or "popin 96%", blur = true, ignore_alpha = 0.12 })
+    no_anim = true, blur = true, ignore_alpha = 0.12 })
+hl.layer_rule({ name = "vesper-material", match = { namespace = "vesper-material" }, no_anim = true, no_screen_share = true })
 hl.layer_rule({ name = "vesper-overview-capture", match = { namespace = "vesper-overview" }, no_screen_share = true })
 hl.window_rule({ name = "vesper-settings", match = { class = "(nm-connection-editor|blueman-manager|org[.]pulseaudio[.]pavucontrol|pavucontrol|io[.]local[.]NitroControl[.]Popup)" },
     float = true, center = true })

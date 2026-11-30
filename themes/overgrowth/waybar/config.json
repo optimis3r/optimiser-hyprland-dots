@@ -87,5 +87,31 @@
     "on-click": "vesper exit-preview",
     "tooltip-format": "Close preview"
   },
-  "margin-top": 12
+  "margin-top": 12,
+  "backlight": {
+    "format": "󰃟 {icon}",
+    "format-icons": [
+      "▁",
+      "▂",
+      "▃",
+      "▄",
+      "▅",
+      "▆",
+      "▇",
+      "█"
+    ]
+  },
+  "pulseaudio": {
+    "format": "󰕾 {icon}",
+    "format-icons": [
+      "▁",
+      "▂",
+      "▃",
+      "▄",
+      "▅",
+      "▆",
+      "▇",
+      "█"
+    ]
+  }
 }

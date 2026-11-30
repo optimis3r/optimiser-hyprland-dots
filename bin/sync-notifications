@@ -17,12 +17,20 @@ preserve() {
 }
 
 mkdir -p -- "$directory"
+reduced_config="$directory/vesper-reduced.json"
 existing=$(readlink -- "$config" || true)
 case "$existing" in
-    "$root/swaync/config.json"|"$root"/themes/*/swaync/config.json) ;;
+    "$reduced_config"|"$root/swaync/config.json"|"$root"/themes/*/swaync/config.json) ;;
     *) preserve "$config" ;;
 esac
-ln -sfn -- "$variant/swaync/config.json" "$config"
+source_config="$variant/swaync/config.json"
+if [[ ${VESPER_REDUCED_MOTION:-0} == 1 ]]; then
+    temporary=$(mktemp "$directory/vesper-notices.XXXXXXXX")
+    jq '.["transition-time"] = 0' "$source_config" > "$temporary"
+    mv -f -- "$temporary" "$reduced_config"
+    source_config=$reduced_config
+fi
+ln -sfn -- "$source_config" "$config"
 
 if ! grep -Fxq -- "$marker" "$style" 2>/dev/null; then
     preserve "$style"

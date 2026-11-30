@@ -41,22 +41,31 @@ current_wallpaper() {
 }
 
 show_wallpaper() {
-    local profile=$1 image=$2
-    local options=(--transition-duration 0.72 --transition-fps 60 --transition-bezier 0.23,1,0.32,1)
+    local profile=$1 image=$2 duration=0.72 fps=60
+    local options=(--transition-bezier 0.23,1,0.32,1)
     case "$profile" in
         vesper) options+=(--transition-type fade) ;;
-        infernum) options+=(--transition-type grow --transition-pos 0.24,0.76) ;;
-        sanguine) options+=(--transition-type wipe --transition-angle 24) ;;
-        overgrowth) options+=(--transition-type wave --transition-angle 90 --transition-wave 22,30) ;;
-        icarus) options+=(--transition-type outer --transition-pos 0.54,0.49) ;;
+        infernum) options+=(--transition-type wave --transition-wave 180,28 --transition-angle 8) ;;
+        sanguine) options+=(--transition-type fade) ;;
+        overgrowth) fps=20; options+=(--transition-type wave --transition-angle 90 --transition-wave 160,16) ;;
+        icarus) options+=(--transition-type fade) ;;
     esac
     if [[ ${VESPER_REDUCED_MOTION:-0} == 1 || $(cat "$config/motion" 2>/dev/null || true) == reduced ]]; then
-        options=(--transition-type fade --transition-duration 0.22 --transition-fps 60)
+        duration=0.22
+        fps=60
+        options=(--transition-type fade)
     fi
     if [[ $profile == overgrowth && $image == "$(wallpaper_path "$profile")" ]]; then
         options+=(--filter Nearest)
     fi
-    /usr/bin/awww img --namespace vesper "${options[@]}" "$image"
+    options+=(--transition-duration "$duration" --transition-fps "$fps")
+    local session_dir="${XDG_RUNTIME_DIR:?}/vesper-${HYPRLAND_INSTANCE_SIGNATURE:?}"
+    mkdir -p -- "$session_dir"
+    (
+        flock 8
+        /usr/bin/awww img --namespace vesper "${options[@]}" "$image" &&
+            printf '%s\n' "$duration" > "$session_dir/wallpaper-change"
+    ) 8>"$session_dir/frame.lock"
 }
 
 kitty_runtime() {

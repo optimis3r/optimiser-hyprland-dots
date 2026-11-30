@@ -9,8 +9,10 @@ Rectangle {
     property string theme: config.stringValue("DefaultTheme") || "vesper"
     readonly property var profile: Palettes.forTheme(theme)
     readonly property bool rightAligned: profile.lockSide === "right"
+    property bool reducedMotion: false
     property bool signingIn: false
     property bool authenticated: false
+    Timer { id: failureWash; interval: 230 }
 
     function signIn() {
         if (signingIn || !account.text.trim().length)
@@ -30,6 +32,9 @@ Rectangle {
             const selected = request.responseText.trim();
             if (Object.prototype.hasOwnProperty.call(Palettes.profiles, selected))
                 greeter.theme = selected;
+            request.open("GET", "file://" + config.stringValue("MotionState"), false);
+            request.send();
+            greeter.reducedMotion = request.responseText.trim() === "reduced";
 
         } catch (error) {
         }
@@ -46,10 +51,24 @@ Rectangle {
     }
 
     Image {
+        id: lockPlate
         anchors.fill: parent
         source: "lockscreens/" + greeter.theme + ".jpg"
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
+        opacity: status === Image.Ready ? 1 : 0
+        smooth: greeter.theme !== "overgrowth"
+        Behavior on opacity { NumberAnimation { duration: greeter.reducedMotion ? 110 : 360; easing.type: Easing.OutSine } }
+    }
+
+    Image {
+        anchors.fill: lockPlate
+        source: "exposure/" + greeter.theme + ".png"
+        fillMode: Image.PreserveAspectCrop
+        opacity: lockPlate.status === Image.Ready ? 0 : 1
+        Behavior on opacity {
+            NumberAnimation { duration: greeter.reducedMotion ? 110 : 480; easing.type: Easing.InOutSine }
+        }
     }
 
     ColumnLayout {
@@ -215,6 +234,7 @@ Rectangle {
             greeter.signingIn = false;
             password.clear();
             password.forceActiveFocus();
+            failureWash.restart();
             failure.text = qsTr("Sign-in failed. Check your username and password.");
         }
 
@@ -239,7 +259,8 @@ Rectangle {
         background: Rectangle {
             implicitHeight: 44
             radius: greeter.profile.lockRadius
-            color: greeter.profile.panel
+            color: field === password && failureWash.running ? Qt.tint(greeter.profile.panel, Qt.alpha(greeter.profile.lockError, 0.22)) : greeter.profile.panel
+            Behavior on color { ColorAnimation { duration: 90 } }
             border.color: field.activeFocus ? greeter.profile.accent : greeter.profile.edge
         }
 

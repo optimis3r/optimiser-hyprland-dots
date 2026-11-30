@@ -18,14 +18,18 @@ if [[ $# == 0 && -f $state/theme && ! -L $state/theme ]]; then
 fi
 profile_directory "$initial" >/dev/null
 # The greeter reads only copied assets in the system theme directory.
-install -d -m 755 -- "$target/fonts" "$target/lockscreens" "$state"
+install -d -m 755 -- "$target/fonts" "$target/lockscreens" "$target/exposure" "$state"
 install -m 644 -- "$root"/sddm/{Main.qml,metadata.desktop,theme.conf} \
     "$root/shell/Palettes.js" "$target/"
 for profile in "${themes[@]}"; do
+    install -m 644 -- "$root/sddm/exposure/$profile.png" "$target/exposure/"
     install -m 644 -- "$root/shell/lockscreens/$profile.jpg" "$target/lockscreens/"
 done
 install -m 644 -- "$root"/assets/fonts/* "$target/fonts/"
 
+if [[ ! -e $state/motion ]]; then
+    install -m 644 -o "$user_id" /dev/null "$state/motion"
+fi
 if [[ ! -e $state/theme ]]; then
     install -m 644 -o "$user_id" /dev/null "$state/theme"
 fi

@@ -52,6 +52,14 @@ if [[ -f $system_state && -w $system_state ]]; then
     printf '%s\n' "$theme" > "$system_state"
 fi
 
+if [[ -w /var/lib/vesper/motion ]]; then
+    if [[ $(cat "$config/motion" 2>/dev/null) == reduced ]]; then
+        printf "reduced\n" > /var/lib/vesper/motion
+    else
+        printf "full\n" > /var/lib/vesper/motion
+    fi
+fi
+
 for target in "$(kitty_runtime)"/kitty-*; do
     [[ -S $target ]] || continue
     /usr/bin/kitten @ --to "unix:$target" load-config --no-response -- "$variant/kitty/kitty.conf" || true

@@ -1,2 +1,3 @@
-/previews/
+/previews/*
+!/previews/scene-transitions.jpg
 /themes/*/previews/

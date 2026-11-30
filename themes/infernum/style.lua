@@ -10,7 +10,6 @@ return {
     close_ms = 175,
     close = "popin 93%",
     workspace_ms = 250,
-    workspace = "slidefadevert 18%",
     launcher = "slide top",
     drawer = "slide right",
     stiffness = 260,
